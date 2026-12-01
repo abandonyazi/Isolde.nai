@@ -2371,6 +2371,97 @@ function buildNaiPayload(seed=null,promptOverride=null,sizeOverride=null) {
   if (!model.includes('full-medium')) params.cfg_rescale=clampNumber(els.guidanceRescale.value,0,1,.32);
   return {input:positive,model,action:'generate',use_new_shared_trial:true,parameters:params};
 }
+function isPng(bytes){return bytes.length>8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47;}
+async function pngFromMaybeZip(bytes) {
+  if (isPng(bytes)) return new Blob([bytes],{type:'image/png'});
+  if (!(bytes[0]===0x50&&bytes[1]===0x4b)) {
+    const txt=new TextDecoder().decode(bytes.slice(0,900)).trim(); throw new Error(txt||'接口没有返回 PNG/ZIP');
+  }
+  const {unzipSync}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm');
+  const files=unzipSync(bytes); const key=Object.keys(files).find(n=>n.toLowerCase().endsWith('.png'));
+if(!key) throw new Error('ZIP 中没有找到 PNG');
+  return new Blob([files[key]],{type:'image/png'});
+}
+function base64ImageBlob(value,mime='image/png'){
+  const raw=String(value||'').trim();
+  const match=raw.match(/^data:(image\/[a-z0-9.+-]+);base64,(.*)$/is);
+  const type=match?.[1]||mime||'image/png';
+  const body=(match?match[2]:raw).replace(/\s+/g,'');
+  if(body.length<64) throw new Error('图片 Base64 数据为空');
+  const binary=atob(body);
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return new Blob([bytes],{type});
+}
+function imageCandidates(value,path='',out=[]){
+  if(value===null||value===undefined)return out;
+  if(typeof value==='string'){
+    const text=value.trim();
+    if(!text)return out;
+    const dataUrl=text.match(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/i);
+    if(dataUrl)out.push({kind:'base64',value:dataUrl[0],score:100,path});
+    else if(/^https?:\/\//i.test(text)&&/(?:url|image|img|output|result|data)/i.test(path))out.push({kind:'url',value:text,score:80,path});
+    else if(/^(?:iVBOR|\/9j\/|R0lGOD|UklGR)[A-Za-z0-9+/=\s]+$/.test(text.replace(/\s+/g,''))&&text.length>256)out.push({kind:'base64',value:text,score:70,path});
+    return out;
+  }
+  if(Array.isArray(value)){
+    value.forEach((item,index)=>imageCandidates(item,path+'.'+index,out));
+    return out;
+  }
+  if(typeof value==='object'){
+    for(const [key,item] of Object.entries(value)){
+      const next=path?path+'.'+key:key;
+      const lower=key.toLowerCase();
+      if(typeof item==='string'){
+        if(['b64_json','base64','image_base64','imagebase64','result'].includes(lower)&&item.trim().length>128){
+          out.push({kind:'base64',value:item,mime:String(value.mimeType||value.mime_type||'image/png'),score:lower==='b64_json'?120:105,path:next});
+          continue;
+        }
+        if(['url','image_url','imageurl'].includes(lower)&&/^https?:\/\//i.test(item.trim())){
+          out.push({kind:'url',value:item.trim(),score:115,path:next});
+          continue;
+        }
+        if(lower==='data'&&/(?:inlineData|inline_data)/i.test(path)&&item.trim().length>128){
+          out.push({kind:'base64',value:item,mime:String(value.mimeType||value.mime_type||'image/png'),score:125,path:next});
+          continue;
+        }
+      }
+      imageCandidates(item,next,out);
+    }
+  }
+  return out;
+}
+async function blobFromCandidate(candidate){
+  if(candidate.kind==='base64')return base64ImageBlob(candidate.value,candidate.mime);
+  const response=await fetch(candidate.value,{cache:'no-store'});
+  if(!response.ok)throw new Error(`图片 URL 读取失败 ${response.status}`);
+  const blob=await response.blob();
+  if(!blob.type.startsWith('image/'))throw new Error('图片 URL 返回的不是图片');
+  return blob;
+}
+async function parseUniversalImageResponse(resp){
+  const contentType=String(resp.headers.get('content-type')||'').toLowerCase();
+  const bytes=new Uint8Array(await resp.arrayBuffer());
+  if(!resp.ok){
+    const message=new TextDecoder().decode(bytes.slice(0,1200)).trim();
+    throw new Error(message||`接口错误 ${resp.status}`);
+  }
+  if(contentType.startsWith('image/'))return new Blob([bytes],{type:contentType.split(';')[0]||'image/png'});
+  if(isPng(bytes)||(bytes[0]===0x50&&bytes[1]===0x4b))return pngFromMaybeZip(bytes);
+  if(bytes.length>3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return new Blob([bytes],{type:'image/jpeg'});
+  if(bytes.length>12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP')return new Blob([bytes],{type:'image/webp'});
+  const text=new TextDecoder().decode(bytes).trim();
+  let data;
+  try{data=JSON.parse(text);}catch{
+    const candidates=imageCandidates(text,'text').sort((a,b)=>b.score-a.score);
+    if(candidates[0])return blobFromCandidate(candidates[0]);
+    throw new Error(text.slice(0,600)||'接口没有返回可识别的图片');
+  }
+  const candidates=imageCandidates(data).sort((a,b)=>b.score-a.score);
+  if(candidates[0])return blobFromCandidate(candidates[0]);
+  const message=data?.error?.message||data?.message||data?.error||data?.choices?.[0]?.message?.content;
+  throw new Error(typeof message==='string'&&message.trim()?message.trim().slice(0,700):'接口没有返回可识别的图片数据');
+}
 function requestHeaders(_format,key){
   return {Authorization:`Bearer ${key}`,'Content-Type':'application/json'};
 }
