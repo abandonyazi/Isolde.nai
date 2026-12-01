@@ -320,14 +320,23 @@ function normalizeBase(raw) {
 }
 function apiFormatLabel(format) {
   return ({
-    nai:'NovelAI',
+    nai:'NovelAI / NAI 中转',
     openai:'OpenAI Chat',
     'openai-images':'OpenAI Images',
     gemini:'Gemini',
     auto:'自动识别'
   })[format] || '自定义';
 }
+function resolvedApiFormat(format, raw) {
+  if (format !== 'auto') return format;
+  const base = normalizeBase(raw);
+  if (/\/chat\/completions$/i.test(base)) return 'openai';
+  if (/\/images\/generations$/i.test(base) || /\/v1$/i.test(base)) return 'openai-images';
+  if (/:generateContent(?:\?.*)?$/i.test(base) || /\/v1beta\/models\/[^/]+$/i.test(base)) return 'gemini';
+  return 'nai';
+}
 function normalizedEndpoint(format, raw) {
+  format = resolvedApiFormat(format, raw);
   const base = normalizeBase(raw);
   if (format === 'nai') return base;
   if (format === 'openai-images') {
@@ -2479,7 +2488,11 @@ function buildOpenAiImagesBody(naiBody){
     size:`${p.width}x${p.height}`,
     response_format:'b64_json',
     negative_prompt:p.negative_prompt||'',
-    parameters:{...p}
+    sampler:p.sampler,
+    steps:p.steps,
+    scale:p.scale,
+    cfg_rescale:p.cfg_rescale,
+    seed:p.seed
   };
 }
 function buildGeminiBody(naiBody){
@@ -2513,15 +2526,15 @@ async function generate({forceSeed=null,throwOnError=false,promptOverride=null,s
   persistTokenIfRemembered();
   const promptSource=promptOverride&&typeof promptOverride==='object'?promptOverride:assemblePrompts();
   if(!String(promptSource.positive||'').trim()){ showToast('画面词和预设都是空的'); els.scenePrompt.focus(); if(throwOnError)throw new Error('画面词和预设都是空的'); return; }
-  let endpoint; try{endpoint=normalizedEndpoint(els.apiFormat.value,els.endpoint.value);}catch(e){showToast(e.message);if(throwOnError)throw e;return;}
+  const format=resolvedApiFormat(els.apiFormat.value,els.endpoint.value);
+  let endpoint; try{endpoint=normalizedEndpoint(format,els.endpoint.value);}catch(e){showToast(e.message);if(throwOnError)throw e;return;}
   const seed = forceSeed !== null ? String(forceSeed).trim() : els.seed.value.trim();
   currentSeed = seed;
   const naiBody=buildNaiPayload(seed || null,promptOverride,sizeOverride);
   busy=true; els.generateBtn.disabled=true; els.generateLabel.textContent='生成中'; els.generateSpinner.classList.remove('hidden'); setConnectionState('ready','正在生成…');
   try{
-    await applyReferenceFeatures(naiBody,els.endpoint.value,key);
+    await applyReferenceFeatures(naiBody,els.endpoint.value,key,format);
     let blob;
-    const format=els.apiFormat.value;
     if(format==='nai'){
       const base=naiFetchBase(endpoint);
       const resp=await fetch(`${base}/ai/generate-image`,{
@@ -2742,16 +2755,17 @@ async function testConnection(){
     const key=els.apiKey.value.trim() || loadSavedToken(); if(!key) throw new Error('先填写 Token');
     if(!els.apiKey.value.trim()) els.apiKey.value=key;
     persistTokenIfRemembered();
-    if(els.apiFormat.value==='nai'){
+    const format=resolvedApiFormat(els.apiFormat.value,els.endpoint.value);
+    if(format==='nai'){
       const base=naiFetchBase(els.endpoint.value);
       const r=await fetch(`${base}/user/subscription`,{headers:{Authorization:`Bearer ${key}`}});
       const txt=await r.text(); if(!r.ok) throw new Error(txt.slice(0,500)||`接口返回 ${r.status}`);
       const j=JSON.parse(txt); const tier=Number(j?.tier??0); const anlas=Number(j?.trainingStepsLeft?.fixedTrainingStepsLeft??0)+Number(j?.trainingStepsLeft?.purchasedTrainingSteps??0);
       els.settingsStatus.className='settings-status ok'; els.settingsStatus.textContent=`连通成功 · tier ${tier} · Anlas ${anlas}`; setConnectionState('ready',isOfficialBase(els.endpoint.value)?'NAI 官网 · 已连接':'自定义 NAI · 已连接');
     }else{
-      normalizedEndpoint(els.apiFormat.value,els.endpoint.value);
+      normalizedEndpoint(format,els.endpoint.value);
       els.settingsStatus.className='settings-status ok';
-      els.settingsStatus.textContent=`${apiFormatLabel(els.apiFormat.value)} 接口已保存，直接试生成最可靠。`;
+      els.settingsStatus.textContent=`${apiFormatLabel(format)} 接口已保存，直接试生成最可靠。`;
     }
   }catch(e){els.settingsStatus.className='settings-status bad';els.settingsStatus.textContent=e?.message||String(e);setConnectionState('error','连接测试失败');}
 }
@@ -3616,7 +3630,7 @@ async function encodedVibeFor(blob,model,information,base,key,format){
   await putAssetRecord({key:cacheKey,encoding,updatedAt:Date.now(),model,information:Number(information)});
   return encoding;
 }
-async function applyReferenceFeatures(naiBody,endpointRaw,key){
+async function applyReferenceFeatures(naiBody,endpointRaw,key,format=els.apiFormat.value){
   const useReference=els.referenceEnabled.checked;
   const useVibe=els.vibeEnabled.checked;
   if(!useReference&&!useVibe)return naiBody;
@@ -3655,7 +3669,7 @@ async function applyReferenceFeatures(naiBody,endpointRaw,key){
       let encoded=vibeEncodingFor(item,naiBody.model,info);
       if(!encoded){
         if(!item.blob)throw new Error(`Vibe「${item.name||'未命名'}」没有当前模型 / Information 的编码，也没有原图可重新编码`);
-        encoded=await encodedVibeFor(item.blob,naiBody.model,info,base,key,els.apiFormat.value);
+        encoded=await encodedVibeFor(item.blob,naiBody.model,info,base,key,format);
       }
       encodings.push(encoded);
       strengths.push(strength);
