@@ -316,42 +316,23 @@ function normalizeBase(raw) {
   let url = (raw || '').trim().replace(/\/+$/, '');
   if (!url) url = OFFICIAL_BASE;
   if (!/^https?:\/\//i.test(url)) throw new Error('接口地址需要以 http:// 或 https:// 开头');
-  return url.replace(/\/ai\/generate-image$/i,'');
+  return url
+    .replace(/\/v1\/images\/generations$/i,'')
+    .replace(/\/v1\/chat\/completions$/i,'')
+    .replace(/\/images\/generations$/i,'')
+    .replace(/\/chat\/completions$/i,'')
+    .replace(/\/ai\/generate-image$/i,'')
+    .replace(/\/v1$/i,'')
+    .replace(/\/+$/,'');
 }
-function apiFormatLabel(format) {
-  return ({
-    nai:'NovelAI / NAI 中转',
-    openai:'OpenAI Chat',
-    'openai-images':'OpenAI Images',
-    gemini:'Gemini',
-    auto:'自动识别'
-  })[format] || '自定义';
+function apiFormatLabel() {
+  return 'NovelAI / NAI 中转';
 }
-function resolvedApiFormat(format, raw) {
-  if (format !== 'auto') return format;
-  const base = normalizeBase(raw);
-  if (/\/chat\/completions$/i.test(base)) return 'openai';
-  if (/\/images\/generations$/i.test(base) || /\/v1$/i.test(base)) return 'openai-images';
-  if (/:generateContent(?:\?.*)?$/i.test(base) || /\/v1beta\/models\/[^/]+$/i.test(base)) return 'gemini';
+function resolvedApiFormat() {
   return 'nai';
 }
-function normalizedEndpoint(format, raw) {
-  format = resolvedApiFormat(format, raw);
-  const base = normalizeBase(raw);
-  if (format === 'nai') return base;
-  if (format === 'openai-images') {
-    if (/\/images\/generations$/i.test(base)) return base;
-    if (/\/v1$/i.test(base)) return `${base}/images/generations`;
-    return `${base}/v1/images/generations`;
-  }
-  if (format === 'gemini') {
-    if (/:generateContent(?:\?.*)?$/i.test(base)) return base;
-    if (/\/v1beta\/models\/[^/]+$/i.test(base)) return `${base}:generateContent`;
-    return base;
-  }
-  if (/\/chat\/completions$/i.test(base)) return base;
-  if (/\/v1$/i.test(base)) return `${base}/chat/completions`;
-  return `${base}/v1/chat/completions`;
+function normalizedEndpoint(_format, raw) {
+  return normalizeBase(raw);
 }
 function isOfficialBase(base) {
   try { return normalizeBase(base) === OFFICIAL_BASE; } catch { return false; }
@@ -406,9 +387,9 @@ function renderApiPresets() {
 }
 function saveCurrentApiPreset() {
   const endpoint = normalizeBase(els.endpoint.value);
-  const apiFormat = els.apiFormat.value;
+  const apiFormat = 'nai';
   const token = els.rememberKey.checked ? (els.apiKey.value.trim() || loadSavedToken()) : '';
-  let item = apiPresets.find(p => p.apiFormat === apiFormat && p.endpoint === endpoint);
+  let item = apiPresets.find(p => normalizeBase(p.endpoint||'') === endpoint);
   if (!item) {
     item = { id: uid('api'), apiFormat, endpoint, token, rememberKey: els.rememberKey.checked, updatedAt: Date.now() };
     apiPresets.unshift(item);
@@ -426,8 +407,8 @@ function saveCurrentApiPreset() {
 function applyApiPreset(id) {
   const item = apiPresets.find(p => p.id === id);
   if (!item) return;
-  els.apiFormat.value = item.apiFormat || 'nai';
-  els.endpoint.value = item.endpoint || OFFICIAL_BASE;
+  els.apiFormat.value = 'nai';
+  els.endpoint.value = normalizeBase(item.endpoint || OFFICIAL_BASE);
   els.rememberKey.checked = item.rememberKey !== false;
   els.apiKey.value = item.token || '';
   if (els.rememberKey.checked && item.token) localStorage.setItem(TOKEN_KEY, item.token);
@@ -501,7 +482,12 @@ function loadState() {
     negative: String(savedDefaultPrompts?.negative || '')
   };
   anchors = loadJson(ANCHORS_KEY, []);
-  apiPresets = loadJson(API_PRESETS_KEY, []);
+  apiPresets = loadJson(API_PRESETS_KEY, []).map(item=>({
+    ...item,
+    apiFormat:'nai',
+    endpoint:normalizeBase(item?.endpoint || OFFICIAL_BASE)
+  }));
+  saveJson(API_PRESETS_KEY, apiPresets);
   quickWords = loadJson(QUICK_WORDS_KEY, []);
   quickWordCategories = loadJson(QUICK_WORD_CATEGORIES_KEY, []);
 
@@ -557,8 +543,9 @@ function loadState() {
     const outfits=Array.isArray(anchor?.outfits)?anchor.outfits:[];
     if(!anchor||!outfits.some(item=>item?.id===outfitId)) delete selectedOutfitIds[anchorId];
   }
-  els.apiFormat.value = settings.apiFormat || 'nai';
-  els.endpoint.value = settings.endpoint || OFFICIAL_BASE;
+  settings.apiFormat = 'nai';
+  els.apiFormat.value = 'nai';
+  els.endpoint.value = normalizeBase(settings.endpoint || OFFICIAL_BASE);
   const legacyToken = settings.rememberKey === false ? '' : String(settings.apiKey || '').trim();
   const savedToken = loadSavedToken() || legacyToken;
   els.apiKey.value = savedToken;
@@ -609,8 +596,8 @@ function saveSettings() {
   const { apiKey: _legacyApiKey, ...safeSettings } = settings;
   settings = {
     ...safeSettings,
-    apiFormat: els.apiFormat.value,
-    endpoint: els.endpoint.value.trim() || OFFICIAL_BASE,
+    apiFormat: 'nai',
+    endpoint: normalizeBase(els.endpoint.value.trim() || OFFICIAL_BASE),
     rememberKey: els.rememberKey.checked,
     model: els.model.value, sampler: els.sampler.value,
     width: Number(els.width.value), height: Number(els.height.value),
@@ -2384,136 +2371,7 @@ function buildNaiPayload(seed=null,promptOverride=null,sizeOverride=null) {
   if (!model.includes('full-medium')) params.cfg_rescale=clampNumber(els.guidanceRescale.value,0,1,.32);
   return {input:positive,model,action:'generate',use_new_shared_trial:true,parameters:params};
 }
-function buildOpenAiBody(naiBody) {const p=naiBody.parameters; const copy={...p};
-  for (const key of ['image','mask','strength','noise','width','height','stream','qualityToggle','ucPreset']) delete copy[key];
-  return {model:naiBody.model.replace(/-inpainting$/,''),messages:[{role:'user',content:JSON.stringify({...copy,prompt:naiBody.input,negative_prompt:p.negative_prompt||'',size:[p.width,p.height],quality:false,uc_preset:'none'})}]};
-}
-function isPng(bytes){return bytes.length>8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47;}
-async function pngFromMaybeZip(bytes) {
-  if (isPng(bytes)) return new Blob([bytes],{type:'image/png'});
-  if (!(bytes[0]===0x50&&bytes[1]===0x4b)) {
-    const txt=new TextDecoder().decode(bytes.slice(0,900)).trim(); throw new Error(txt||'接口没有返回 PNG/ZIP');
-  }
-  const {unzipSync}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm');
-  const files=unzipSync(bytes); const key=Object.keys(files).find(n=>n.toLowerCase().endsWith('.png'));
-if(!key) throw new Error('ZIP 中没有找到 PNG');
-  return new Blob([files[key]],{type:'image/png'});
-}
-function base64ImageBlob(value,mime='image/png'){
-  const raw=String(value||'').trim();
-  const match=raw.match(/^data:(image\/[a-z0-9.+-]+);base64,(.*)$/is);
-  const type=match?.[1]||mime||'image/png';
-  const body=(match?match[2]:raw).replace(/\s+/g,'');
-  if(body.length<64) throw new Error('图片 Base64 数据为空');
-  const binary=atob(body);
-  const bytes=new Uint8Array(binary.length);
-  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-  return new Blob([bytes],{type});
-}
-function imageCandidates(value,path='',out=[]){
-  if(value===null||value===undefined)return out;
-  if(typeof value==='string'){
-    const text=value.trim();
-    if(!text)return out;
-    const dataUrl=text.match(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/i);
-    if(dataUrl)out.push({kind:'base64',value:dataUrl[0],score:100,path});
-    else if(/^https?:\/\//i.test(text)&&/(?:url|image|img|output|result|data)/i.test(path))out.push({kind:'url',value:text,score:80,path});
-    else if(/^(?:iVBOR|\/9j\/|R0lGOD|UklGR)[A-Za-z0-9+/=\s]+$/.test(text.replace(/\s+/g,''))&&text.length>256)out.push({kind:'base64',value:text,score:70,path});
-    return out;
-  }
-  if(Array.isArray(value)){
-    value.forEach((item,index)=>imageCandidates(item,path+'.'+index,out));
-    return out;
-  }
-  if(typeof value==='object'){
-    for(const [key,item] of Object.entries(value)){
-      const next=path?path+'.'+key:key;
-      const lower=key.toLowerCase();
-      if(typeof item==='string'){
-        if(['b64_json','base64','image_base64','imagebase64','result'].includes(lower)&&item.trim().length>128){
-          out.push({kind:'base64',value:item,mime:String(value.mimeType||value.mime_type||'image/png'),score:lower==='b64_json'?120:105,path:next});
-          continue;
-        }
-        if(['url','image_url','imageurl'].includes(lower)&&/^https?:\/\//i.test(item.trim())){
-          out.push({kind:'url',value:item.trim(),score:115,path:next});
-          continue;
-        }
-        if(lower==='data'&&/(?:inlineData|inline_data)/i.test(path)&&item.trim().length>128){
-          out.push({kind:'base64',value:item,mime:String(value.mimeType||value.mime_type||'image/png'),score:125,path:next});
-          continue;
-        }
-      }
-      imageCandidates(item,next,out);
-    }
-  }
-  return out;
-}
-async function blobFromCandidate(candidate){
-  if(candidate.kind==='base64')return base64ImageBlob(candidate.value,candidate.mime);
-  const response=await fetch(candidate.value,{cache:'no-store'});
-  if(!response.ok)throw new Error(`图片 URL 读取失败 ${response.status}`);
-  const blob=await response.blob();
-  if(!blob.type.startsWith('image/'))throw new Error('图片 URL 返回的不是图片');
-  return blob;
-}
-async function parseUniversalImageResponse(resp){
-  const contentType=String(resp.headers.get('content-type')||'').toLowerCase();
-  const bytes=new Uint8Array(await resp.arrayBuffer());
-  if(!resp.ok){
-    const message=new TextDecoder().decode(bytes.slice(0,1200)).trim();
-    throw new Error(message||`接口错误 ${resp.status}`);
-  }
-  if(contentType.startsWith('image/'))return new Blob([bytes],{type:contentType.split(';')[0]||'image/png'});
-  if(isPng(bytes)||(bytes[0]===0x50&&bytes[1]===0x4b))return pngFromMaybeZip(bytes);
-  if(bytes.length>3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return new Blob([bytes],{type:'image/jpeg'});
-  if(bytes.length>12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP')return new Blob([bytes],{type:'image/webp'});
-  const text=new TextDecoder().decode(bytes).trim();
-  let data;
-  try{data=JSON.parse(text);}catch{
-    const candidates=imageCandidates(text,'text').sort((a,b)=>b.score-a.score);
-    if(candidates[0])return blobFromCandidate(candidates[0]);
-    throw new Error(text.slice(0,600)||'接口没有返回可识别的图片');
-  }
-  const candidates=imageCandidates(data).sort((a,b)=>b.score-a.score);
-  if(candidates[0])return blobFromCandidate(candidates[0]);
-  const message=data?.error?.message||data?.message||data?.error||data?.choices?.[0]?.message?.content;
-  throw new Error(typeof message==='string'&&message.trim()?message.trim().slice(0,700):'接口没有返回可识别的图片数据');
-}
-function buildOpenAiImagesBody(naiBody){
-  const p=naiBody.parameters;
-  return {
-    model:naiBody.model.replace(/-inpainting$/,''),
-    prompt:naiBody.input,
-    n:1,
-    size:`${p.width}x${p.height}`,
-    response_format:'b64_json',
-    negative_prompt:p.negative_prompt||'',
-    sampler:p.sampler,
-    steps:p.steps,
-    scale:p.scale,
-    cfg_rescale:p.cfg_rescale,
-    seed:p.seed
-  };
-}
-function buildGeminiBody(naiBody){
-  const p=naiBody.parameters;
-  return {
-    contents:[{role:'user',parts:[{text:JSON.stringify({
-      prompt:naiBody.input,
-      negative_prompt:p.negative_prompt||'',
-      model:naiBody.model.replace(/-inpainting$/,''),
-      size:[p.width,p.height],
-      parameters:{...p}
-    })}]}],
-    generationConfig:{responseModalities:['TEXT','IMAGE']}
-  };
-}
-function requestHeaders(format,key){
-  if(format==='gemini')return {
-    Authorization:`Bearer ${key}`,
-    'x-goog-api-key':key,
-    'Content-Type':'application/json'
-  };
+function requestHeaders(_format,key){
   return {Authorization:`Bearer ${key}`,'Content-Type':'application/json'};
 }
 
@@ -2526,7 +2384,7 @@ async function generate({forceSeed=null,throwOnError=false,promptOverride=null,s
   persistTokenIfRemembered();
   const promptSource=promptOverride&&typeof promptOverride==='object'?promptOverride:assemblePrompts();
   if(!String(promptSource.positive||'').trim()){ showToast('画面词和预设都是空的'); els.scenePrompt.focus(); if(throwOnError)throw new Error('画面词和预设都是空的'); return; }
-  const format=resolvedApiFormat(els.apiFormat.value,els.endpoint.value);
+  const format='nai';
   let endpoint; try{endpoint=normalizedEndpoint(format,els.endpoint.value);}catch(e){showToast(e.message);if(throwOnError)throw e;return;}
   const seed = forceSeed !== null ? String(forceSeed).trim() : els.seed.value.trim();
   currentSeed = seed;
@@ -2534,28 +2392,13 @@ async function generate({forceSeed=null,throwOnError=false,promptOverride=null,s
   busy=true; els.generateBtn.disabled=true; els.generateLabel.textContent='生成中'; els.generateSpinner.classList.remove('hidden'); setConnectionState('ready','正在生成…');
   try{
     await applyReferenceFeatures(naiBody,els.endpoint.value,key,format);
-    let blob;
-    if(format==='nai'){
-      const base=naiFetchBase(endpoint);
-      const resp=await fetch(`${base}/ai/generate-image`,{
-        method:'POST',
-        headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json',Accept:'application/zip,image/png'},
-        body:JSON.stringify(naiBody)
-      });
-      blob=await parseUniversalImageResponse(resp);
-    }else{
-      const body=format==='openai-images'
-        ? buildOpenAiImagesBody(naiBody)
-        : format==='gemini'
-          ? buildGeminiBody(naiBody)
-          : buildOpenAiBody(naiBody);
-      const resp=await fetch(endpoint,{
-        method:'POST',
-        headers:requestHeaders(format,key),
-        body:JSON.stringify(body)
-      });
-      blob=await parseUniversalImageResponse(resp);
-    }
+    const base=naiFetchBase(endpoint);
+    const resp=await fetch(`${base}/ai/generate-image`,{
+      method:'POST',
+      headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json',Accept:'application/zip,image/png'},
+      body:JSON.stringify(naiBody)
+    });
+    const blob=await parseUniversalImageResponse(resp);
     showResult(blob,seed);
     const p=currentPreset();
     const galleryBlob=blob;
@@ -2755,17 +2598,17 @@ async function testConnection(){
     const key=els.apiKey.value.trim() || loadSavedToken(); if(!key) throw new Error('先填写 Token');
     if(!els.apiKey.value.trim()) els.apiKey.value=key;
     persistTokenIfRemembered();
-    const format=resolvedApiFormat(els.apiFormat.value,els.endpoint.value);
-    if(format==='nai'){
+    normalizedEndpoint('nai',els.endpoint.value);
+    if(isOfficialBase(els.endpoint.value)){
       const base=naiFetchBase(els.endpoint.value);
       const r=await fetch(`${base}/user/subscription`,{headers:{Authorization:`Bearer ${key}`}});
       const txt=await r.text(); if(!r.ok) throw new Error(txt.slice(0,500)||`接口返回 ${r.status}`);
       const j=JSON.parse(txt); const tier=Number(j?.tier??0); const anlas=Number(j?.trainingStepsLeft?.fixedTrainingStepsLeft??0)+Number(j?.trainingStepsLeft?.purchasedTrainingSteps??0);
-      els.settingsStatus.className='settings-status ok'; els.settingsStatus.textContent=`连通成功 · tier ${tier} · Anlas ${anlas}`; setConnectionState('ready',isOfficialBase(els.endpoint.value)?'NAI 官网 · 已连接':'自定义 NAI · 已连接');
+      els.settingsStatus.className='settings-status ok'; els.settingsStatus.textContent=`连通成功 · tier ${tier} · Anlas ${anlas}`; setConnectionState('ready','NAI 官网 · 已连接');
     }else{
-      normalizedEndpoint(format,els.endpoint.value);
       els.settingsStatus.className='settings-status ok';
-      els.settingsStatus.textContent=`${apiFormatLabel(format)} 接口已保存，直接试生成最可靠。`;
+      els.settingsStatus.textContent='NAI 中转地址与 Token 已保存 · 生图时验证接口';
+      setConnectionState('ready','NAI 中转 · 设置已保存');
     }
   }catch(e){els.settingsStatus.className='settings-status bad';els.settingsStatus.textContent=e?.message||String(e);setConnectionState('error','连接测试失败');}
 }
