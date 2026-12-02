@@ -126,7 +126,7 @@ async function initZipWorker(){
     const btn=els.exportGalleryZipBtn;
     if(btn) btn.disabled=true;
     try{
-      const reg=await navigator.serviceWorker.register('./sw.js?v=105',{updateViaCache:'none'});
+      const reg=await navigator.serviceWorker.register('./sw.js?v=106',{updateViaCache:'none'});
       await reg.update().catch(()=>{});
       for(let i=0;i<24;i++){
         if(await pingZipWorker()){
@@ -3497,16 +3497,16 @@ function referenceCapabilities(model=els.model.value){
 function updateReferenceModelHint(){
   const caps=referenceCapabilities();
   if(caps.isV45){
-    els.referenceModelHint.textContent='V4.5 · Reference + Vibe 可用';
+    els.referenceModelHint.textContent='V4.5 可用';
     els.referenceModelHint.classList.remove('warning');
   }else if(caps.isV5&&!els.model.value.includes('full-medium')){
-    els.referenceModelHint.textContent='V5 · Reference 可用 / Vibe 忽略';
+    els.referenceModelHint.textContent='V5 可用';
     els.referenceModelHint.classList.add('warning');
   }else if(caps.isV5){
-    els.referenceModelHint.textContent='V5 Medium · Reference / Vibe 暂不支持';
+    els.referenceModelHint.textContent='V5 Medium 暂不支持';
     els.referenceModelHint.classList.add('warning');
   }else{
-    els.referenceModelHint.textContent='当前模型不支持 Reference / Vibe';
+    els.referenceModelHint.textContent='当前模型不支持';
     els.referenceModelHint.classList.add('warning');
   }
 
