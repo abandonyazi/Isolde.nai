@@ -46,7 +46,7 @@ const els = {
   apiFormat: $('apiFormat'), endpoint: $('endpoint'), apiKey: $('apiKey'), rememberKey: $('rememberKey'), keepNaiMetadata: $('keepNaiMetadata'), toggleKeyBtn: $('toggleKeyBtn'), testBtn: $('testBtn'), saveSettingsBtn: $('saveSettingsBtn'), exportGalleryZipBtn: $('exportGalleryZipBtn'), exportConfigBtn: $('exportConfigBtn'), importConfigBtn: $('importConfigBtn'), importConfigFile: $('importConfigFile'), settingsStatus: $('settingsStatus'),
   deleteConfirmDialog: $('deleteConfirmDialog'), deleteConfirmTitle: $('deleteConfirmTitle'), deleteConfirmText: $('deleteConfirmText'), cancelDeleteBtn: $('cancelDeleteBtn'), confirmDeleteBtn: $('confirmDeleteBtn'),
   watermarkFile: $('watermarkFile'), uploadWatermarkBtn: $('uploadWatermarkBtn'), removeWatermarkBtn: $('removeWatermarkBtn'), watermarkOpacity: $('watermarkOpacity'), watermarkOpacityValue: $('watermarkOpacityValue'), watermarkPreviewWrap: $('watermarkPreviewWrap'), watermarkPreview: $('watermarkPreview'), watermarkStatus: $('watermarkStatus'),
-  referenceModelHint: $('referenceModelHint'), referenceEnabled: $('referenceEnabled'), referenceFile: $('referenceFile'), uploadReferenceBtn: $('uploadReferenceBtn'), removeReferenceBtn: $('removeReferenceBtn'), referencePreviewWrap: $('referencePreviewWrap'), referencePreview: $('referencePreview'), referenceStatus: $('referenceStatus'), referenceMode: $('referenceMode'), referenceStrength: $('referenceStrength'), referenceStrengthValue: $('referenceStrengthValue'), referenceFidelity: $('referenceFidelity'), referenceFidelityValue: $('referenceFidelityValue'),
+  referenceModelHint: $('referenceModelHint'), referenceFidelityRow: $('referenceFidelityRow'), referenceEnabled: $('referenceEnabled'), referenceFile: $('referenceFile'), uploadReferenceBtn: $('uploadReferenceBtn'), removeReferenceBtn: $('removeReferenceBtn'), referencePreviewWrap: $('referencePreviewWrap'), referencePreview: $('referencePreview'), referenceStatus: $('referenceStatus'), referenceMode: $('referenceMode'), referenceStrength: $('referenceStrength'), referenceStrengthValue: $('referenceStrengthValue'), referenceFidelity: $('referenceFidelity'), referenceFidelityValue: $('referenceFidelityValue'),
   vibeEnabled: $('vibeEnabled'), vibeFile: $('vibeFile'), uploadVibeBtn: $('uploadVibeBtn'), removeVibeBtn: $('removeVibeBtn'), vibePreviewWrap: $('vibePreviewWrap'), vibePreview: $('vibePreview'), vibeStatus: $('vibeStatus'), vibeStackSummary: $('vibeStackSummary'), vibeItemsEditor: $('vibeItemsEditor'), vibePresetSelect: $('vibePresetSelect'), loadVibePresetBtn: $('loadVibePresetBtn'), appendVibePresetBtn: $('appendVibePresetBtn'), saveVibePresetBtn: $('saveVibePresetBtn'), deleteVibePresetBtn: $('deleteVibePresetBtn'), vibeStrength: $('vibeStrength'), vibeStrengthValue: $('vibeStrengthValue'), vibeInformation: $('vibeInformation'), vibeInformationValue: $('vibeInformationValue'),
   toast: $('toast')
 };
@@ -126,7 +126,7 @@ async function initZipWorker(){
     const btn=els.exportGalleryZipBtn;
     if(btn) btn.disabled=true;
     try{
-      const reg=await navigator.serviceWorker.register('./sw.js?v=104',{updateViaCache:'none'});
+      const reg=await navigator.serviceWorker.register('./sw.js?v=105',{updateViaCache:'none'});
       await reg.update().catch(()=>{});
       for(let i=0;i<24;i++){
         if(await pingZipWorker()){
@@ -573,7 +573,7 @@ function loadState() {
   if (els.keepNaiMetadata) els.keepNaiMetadata.checked = settings.keepNaiMetadata === true;
   els.referenceEnabled.checked = settings.referenceEnabled === true;
   els.referenceMode.value = ['character','style','character&style'].includes(settings.referenceMode) ? settings.referenceMode : 'character';
-  els.referenceStrength.value = String(clampNumber(settings.referenceStrength,0,1,.75));
+  els.referenceStrength.value = String(clampNumber(settings.referenceStrength,0,5,.75));
   els.referenceFidelity.value = String(clampNumber(settings.referenceFidelity,0,1,1));
   els.referenceStrengthValue.textContent = Number(els.referenceStrength.value).toFixed(2);
   els.referenceFidelityValue.textContent = Number(els.referenceFidelity.value).toFixed(2);
@@ -3483,10 +3483,38 @@ async function refreshReferenceUi(){
   renderVibeStackUi();
   updateReferenceModelHint();
 }
+function referenceCapabilities(model=els.model.value){
+  const isV45=model.startsWith('nai-diffusion-4-5');
+  const isV5=model.startsWith('nai-diffusion-5');
+  const isV5Medium=model.includes('full-medium');
+  return {
+    isV45,
+    isV5,
+    referenceSupported:isV45||(isV5&&!isV5Medium),
+    vibeSupported:isV45
+  };
+}
 function updateReferenceModelHint(){
-  const supported=els.model.value.startsWith('nai-diffusion-4-5');
-  els.referenceModelHint.textContent=supported?'V4.5 生效':'V5 自动忽略';
-  els.referenceModelHint.classList.toggle('warning',!supported);
+  const caps=referenceCapabilities();
+  if(caps.isV45){
+    els.referenceModelHint.textContent='V4.5 · Reference + Vibe 可用';
+    els.referenceModelHint.classList.remove('warning');
+  }else if(caps.isV5&&!els.model.value.includes('full-medium')){
+    els.referenceModelHint.textContent='V5 · Reference 可用 / Vibe 忽略';
+    els.referenceModelHint.classList.add('warning');
+  }else if(caps.isV5){
+    els.referenceModelHint.textContent='V5 Medium · Reference / Vibe 暂不支持';
+    els.referenceModelHint.classList.add('warning');
+  }else{
+    els.referenceModelHint.textContent='当前模型不支持 Reference / Vibe';
+    els.referenceModelHint.classList.add('warning');
+  }
+
+  const maxStrength=caps.isV5&&!els.model.value.includes('full-medium')?5:1;
+  els.referenceStrength.max=String(maxStrength);
+  if(Number(els.referenceStrength.value)>maxStrength)els.referenceStrength.value=String(maxStrength);
+  els.referenceStrengthValue.textContent=Number(els.referenceStrength.value).toFixed(2);
+  els.referenceFidelityRow?.classList.toggle('hidden',caps.isV5);
 }
 function blobToBase64(blob){
   return new Promise((resolve,reject)=>{
@@ -3565,10 +3593,10 @@ async function encodedVibeFor(blob,model,information,base,key,format){
   return encoding;
 }
 async function applyReferenceFeatures(naiBody,endpointRaw,key,format=els.apiFormat.value){
-  const useReference=els.referenceEnabled.checked;
-  const useVibe=els.vibeEnabled.checked;
+  const caps=referenceCapabilities(naiBody.model);
+  const useReference=els.referenceEnabled.checked&&caps.referenceSupported;
+  const useVibe=els.vibeEnabled.checked&&caps.vibeSupported;
   if(!useReference&&!useVibe)return naiBody;
-  if(!naiBody.model.startsWith('nai-diffusion-4-5'))return naiBody;
   if(useReference&&useVibe)throw new Error('Precise Reference 和 Vibe 不能同时启用');
 
   if(useReference){
@@ -3577,14 +3605,17 @@ async function applyReferenceFeatures(naiBody,endpointRaw,key,format=els.apiForm
     const prepared=await preparePreciseReference(asset.blob);
     const image=await blobToBase64(prepared);
     const fidelity=clampNumber(els.referenceFidelity.value,0,1,1);
+    const isV5=caps.isV5;
     naiBody.parameters.director_reference_images=[image];
     naiBody.parameters.director_reference_descriptions=[{
       caption:{base_caption:els.referenceMode.value,char_captions:[]},
       legacy_uc:false
     }];
     naiBody.parameters.director_reference_information_extracted=[1];
-    naiBody.parameters.director_reference_strength_values=[clampNumber(els.referenceStrength.value,0,1,.75)];
-    naiBody.parameters.director_reference_secondary_strength_values=[1-fidelity];
+    naiBody.parameters.director_reference_strength_values=[
+      clampNumber(els.referenceStrength.value,0,isV5?5:1,isV5?1:.75)
+    ];
+    naiBody.parameters.director_reference_secondary_strength_values=[isV5?0:1-fidelity];
   }
 
   if(useVibe){
