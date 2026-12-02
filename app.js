@@ -3501,7 +3501,7 @@ function updateReferenceModelHint(){
     els.referenceModelHint.classList.remove('warning');
   }else if(caps.isV5&&!els.model.value.includes('full-medium')){
     els.referenceModelHint.textContent='V5 可用';
-    els.referenceModelHint.classList.add('warning');
+    els.referenceModelHint.classList.remove('warning');
   }else if(caps.isV5){
     els.referenceModelHint.textContent='V5 Medium 暂不支持';
     els.referenceModelHint.classList.add('warning');
