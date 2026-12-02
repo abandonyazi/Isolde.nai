@@ -227,26 +227,20 @@
             </label>
             <small id="guidanceRescaleHint" class="guidance-rescale-hint">高 CFG 时缓和过饱和和过硬的颜色边缘。</small>
 
-                    <details class="settings-fold">
-                      <summary>
-                        <span>参考图与 Vibe</span>
-                        <span id="referenceModelHint" class="subtle compact-note">Reference: V4.5 / V5 · Vibe: V4.5</span>
-                      </summary>
-                      <div class="settings-fold-body">
-                        <div class="reference-grid">
-                        <section class="reference-panel">
-                          <div class="reference-panel-head">
-                            <div>
-                              <strong>Precise Reference</strong>
-                              <p>控制人物、画风或两者。</p>
-                            </div>
-                            <label class="mini-switch">
-                              <input id="referenceEnabled" type="checkbox" />
-                              <span>启用</span>
-                            </label>
-                          </div>
-            
-                          <input id="referenceFile" class="watermark-file-input" type="file" accept="image/png,image/jpeg,image/webp" />
+                    <details class="settings-fold reference-advanced-fold">
+              <summary>
+                <span>Precise Reference</span>
+                <span id="referenceModelHint" class="subtle compact-note">V4.5 / V5</span>
+              </summary>
+              <div class="settings-fold-body">
+                <div class="reference-advanced-head">
+                  <p>控制人物、画风或两者。</p>
+                  <label class="mini-switch">
+                    <input id="referenceEnabled" type="checkbox" />
+                    <span>启用</span>
+                  </label>
+                </div>
+                <input id="referenceFile" class="watermark-file-input" type="file" accept="image/png,image/jpeg,image/webp" />
                           <div class="reference-actions">
                             <button id="uploadReferenceBtn" class="secondary-btn" type="button">添加 Reference</button>
                             <button id="removeReferenceBtn" class="text-btn danger" type="button" disabled>移除</button>
@@ -277,21 +271,23 @@
                             <input id="referenceFidelity" type="range" min="0" max="1" step="0.05" value="1" />
                             <strong id="referenceFidelityValue">1.00</strong>
                           </label>
-                        </section>
-            
-                        <section class="reference-panel">
-                          <div class="reference-panel-head">
-                            <div>
-                              <strong>Vibe Transfer</strong>
-                              <p>提取配色、质感与整体气氛。</p>
-                            </div>
-                            <label class="mini-switch">
-                              <input id="vibeEnabled" type="checkbox" />
-                              <span>启用</span>
-                            </label>
-                          </div>
-            
-                          <input id="vibeFile" class="watermark-file-input" type="file" multiple />
+              </div>
+            </details>
+
+            <details class="settings-fold reference-advanced-fold">
+              <summary>
+                <span>Vibe Transfer</span>
+                <span id="vibeModelHint" class="subtle compact-note">仅 V4.5</span>
+              </summary>
+              <div class="settings-fold-body">
+                <div class="reference-advanced-head">
+                  <p>提取配色、质感与整体气氛。</p>
+                  <label class="mini-switch">
+                    <input id="vibeEnabled" type="checkbox" />
+                    <span>启用</span>
+                  </label>
+                </div>
+                <input id="vibeFile" class="watermark-file-input" type="file" multiple />
                           <div class="reference-actions">
                             <button id="uploadVibeBtn" class="secondary-btn" type="button">＋ 添加 Vibe / JSON</button>
                             <button id="removeVibeBtn" class="text-btn danger" type="button" disabled>移除</button>
@@ -330,11 +326,8 @@
                             <strong id="vibeInformationValue">0.70</strong>
                           </label>
                           <p class="reference-note">同一张图 + 同一 Information 会缓存编码，避免重复付 Vibe 编码费。</p>
-                        </section>
-                      </div>
-                    
-                      </div>
-                    </details>
+              </div>
+            </details>
           </div>
         </details>
 
@@ -834,6 +827,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=202612021430"></script>
+  <script type="module" src="./app.js?v=202612021445"></script>
 </body>
 </html>
