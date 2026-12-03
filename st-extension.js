@@ -13,7 +13,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.98';
+const EXTENSION_ASSET_VERSION = '0.9.99';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -325,6 +325,7 @@ let iframe = null;
 let iframeLoaded = null;
 let resolveIframeLoaded = null;
 const pendingBridge = new Map();
+let secondaryTagModels = [];
 
 function clampInt(value, min, max, fallback) {
   const number = Math.trunc(Number(value));
@@ -470,6 +471,12 @@ function renderControls() {
   if (tagFields) tagFields.hidden = !s.tagUseSecondaryApi;
   if (tagUrl && document.activeElement !== tagUrl) tagUrl.value = s.tagSecondaryUrl;
   if (tagModel && document.activeElement !== tagModel) tagModel.value = s.tagSecondaryModel;
+  const tagModelList = popover.querySelector('[data-isolde-tag-model-list]');
+  if (tagModelList) {
+    tagModelList.innerHTML = secondaryTagModels
+      .map((model) => '<option value="' + String(model).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '"></option>')
+      .join('');
+  }
   if (tagKeyStatus) tagKeyStatus.textContent = s.tagSecondarySecretId ? 'Key 已保存' : 'Key 未保存';
   if (mode) mode.value = s.mode;
   if (interval) interval.value = String(s.interval);
@@ -532,7 +539,7 @@ function createUi() {
     '<div class="isolde-toggle"><span>TAG 使用副 API</span><input data-isolde-tag-secondary type="checkbox" aria-label="TAG 使用副 API"></div>',
     '<div class="isolde-grid" data-isolde-tag-secondary-fields hidden>',
       '<label style="grid-column:1 / -1">副 API URL<input data-isolde-tag-url type="url" inputmode="url" autocomplete="off" placeholder="https://example.com/v1"></label>',
-      '<label style="grid-column:1 / -1">模型<input data-isolde-tag-model type="text" autocomplete="off" placeholder="例如 gpt-4.1-mini"></label>',
+      '<label style="grid-column:1 / -1">模型<div style="display:flex;gap:8px;align-items:center"><input data-isolde-tag-model list="isolde-tag-model-list" type="text" autocomplete="off" placeholder="选择或手填模型" style="flex:1;min-width:0"><button type="button" class="isolde-btn" data-isolde-tag-fetch-models style="flex:0 0 auto">拉取模型</button></div><datalist id="isolde-tag-model-list" data-isolde-tag-model-list></datalist></label>',
       '<label style="grid-column:1 / -1">API Key<div style="display:flex;gap:8px;align-items:center"><input data-isolde-tag-key type="password" autocomplete="new-password" placeholder="输入后点保存" style="flex:1;min-width:0"><button type="button" class="isolde-btn" data-isolde-tag-save-key style="flex:0 0 auto">保存 Key</button></div><small class="isolde-status" data-isolde-tag-key-status>Key 未保存</small></label>',
     '</div>',
     '<div class="isolde-grid">',
@@ -592,6 +599,24 @@ function createUi() {
   if (tagModelControl) tagModelControl.addEventListener('change', (event) => {
     settings().tagSecondaryModel = String(event.target.value || '').trim();
     save();
+  });
+
+  const tagFetchModelsControl = popover.querySelector('[data-isolde-tag-fetch-models]');
+  if (tagFetchModelsControl) tagFetchModelsControl.addEventListener('click', async () => {
+    tagFetchModelsControl.disabled = true;
+    const oldText = tagFetchModelsControl.textContent;
+    tagFetchModelsControl.textContent = '拉取中…';
+    try {
+      secondaryTagModels = await fetchSecondaryApiModels();
+      renderControls();
+      toast('已拉取 ' + secondaryTagModels.length + ' 个模型。', 'success');
+    } catch (error) {
+      console.error('[Isolde.nai] fetch secondary API models failed', error);
+      toast(error?.message || '模型列表拉取失败，可直接手填模型', 'error');
+    } finally {
+      tagFetchModelsControl.disabled = false;
+      tagFetchModelsControl.textContent = oldText;
+    }
   });
 
   const tagSaveKeyControl = popover.querySelector('[data-isolde-tag-save-key]');
@@ -1305,6 +1330,52 @@ async function saveSecondaryApiKey(value) {
   s.tagSecondarySecretId = newId;
   save();
   return newId;
+}
+
+async function fetchSecondaryApiModels() {
+  const s = settings();
+  const customUrl = normalizeSecondaryApiBase(s.tagSecondaryUrl);
+  const secretId = String(s.tagSecondarySecretId || '').trim();
+  if (!customUrl) throw new Error('先填写副 API URL');
+  if (!secretId) throw new Error('先保存副 API Key');
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(customUrl);
+  } catch {
+    throw new Error('副 API URL 格式不正确');
+  }
+  if (!/^https?:$/.test(parsedUrl.protocol)) throw new Error('副 API URL 只支持 http / https');
+
+  const response = await fetch('/api/backends/chat-completions/status', {
+    method: 'POST',
+    headers: getRequestHeaders(),
+    body: JSON.stringify({
+      chat_completion_source: 'custom',
+      custom_url: customUrl,
+      secret_id: secretId,
+    }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.error === true) {
+    throw new Error('这个副 API 没有返回可用的模型列表');
+  }
+
+  const rows = Array.isArray(payload?.data)
+    ? payload.data
+    : Array.isArray(payload?.models)
+      ? payload.models
+      : Array.isArray(payload)
+        ? payload
+        : [];
+  const models = [...new Set(rows
+    .map((item) => typeof item === 'string' ? item : (item?.id || item?.name || ''))
+    .map((item) => String(item || '').trim())
+    .filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+
+  if (!models.length) throw new Error('没有拉到模型，可直接手填模型 ID');
+  return models;
 }
 
 async function generateDirectorText(quietPrompt, sceneCount = 1) {
