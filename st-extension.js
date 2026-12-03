@@ -1341,8 +1341,7 @@ async function generateDirectorText(quietPrompt, sceneCount = 1) {
     model,
     chat_completion_source: 'custom',
     custom_url: customUrl,
-    secret_id: secretId,
-    temperature: 0.4,
+    secret_id: secretId
   }, {}, true);
 
   const content = String(response?.content || '').trim();
