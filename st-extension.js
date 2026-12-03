@@ -7,12 +7,12 @@ import {
 } from '../../../../script.js';
 import { extension_settings } from '../../../extensions.js';
 import { getContext } from '../../../st-context.js';
-import { saveBase64AsFile } from '../../../utils.js';
+import { download, saveBase64AsFile } from '../../../utils.js';
 import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.93';
+const EXTENSION_ASSET_VERSION = '0.9.94';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -1385,6 +1385,37 @@ window.addEventListener('message', (event) => {
   if (!iframe || event.source !== iframe.contentWindow || event.origin !== window.location.origin) return;
   const data = event.data;
   if (!data || data.source !== 'isolde-nai-web' || !data.requestId) return;
+
+  if (data.type === 'hostDownload') {
+    void (async () => {
+      try {
+        const bytes = data.bytes;
+        if (!(bytes instanceof ArrayBuffer)) throw new Error('没有收到可下载的文件数据');
+        const mimeType = String(data.mimeType || 'application/octet-stream');
+        const fileName = String(data.fileName || 'isolde-download').trim() || 'isolde-download';
+        const blob = new Blob([bytes], { type: mimeType });
+        const result = await Promise.resolve(download(blob, fileName, mimeType));
+        event.source?.postMessage({
+          source: 'isolde-nai-st',
+          type: 'hostDownloadResult',
+          requestId: data.requestId,
+          ok: true,
+          delivered: result?.delivered !== false,
+        }, event.origin);
+      } catch (error) {
+        console.error('[Isolde.nai] host download failed', error);
+        event.source?.postMessage({
+          source: 'isolde-nai-st',
+          type: 'hostDownloadResult',
+          requestId: data.requestId,
+          ok: false,
+          error: error?.message || String(error),
+        }, event.origin);
+      }
+    })();
+    return;
+  }
+
   const pending = pendingBridge.get(data.requestId);
   if (!pending) return;
   pendingBridge.delete(data.requestId);
