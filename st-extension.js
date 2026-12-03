@@ -2130,13 +2130,7 @@ function isAndroidWebView() {
 }
 
 function prefersNativeFileShare() {
-  if (isIOSLike() || isAndroidLike()) return true;
-  if (navigator.userAgentData?.mobile) return true;
-  try {
-    return navigator.maxTouchPoints > 1 && window.matchMedia?.('(pointer: coarse)')?.matches === true;
-  } catch {
-    return false;
-  }
+  return isIOSLike();
 }
 
 async function tryNativeFileShare(blob, fileName, mimeType) {
