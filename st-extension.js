@@ -13,7 +13,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.99';
+const EXTENSION_ASSET_VERSION = '0.9.100';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -1378,6 +1378,56 @@ async function fetchSecondaryApiModels() {
   return models;
 }
 
+function textFromSecondaryContent(value) {
+  if (typeof value === 'string') return value.trim();
+  if (!Array.isArray(value)) return '';
+  return value.map((part) => {
+    if (typeof part === 'string') return part;
+    if (!part || typeof part !== 'object') return '';
+    return part.text ?? part.content ?? part.output_text ?? part.value ?? '';
+  }).map((part) => String(part || '').trim()).filter(Boolean).join('\n').trim();
+}
+
+function extractSecondaryApiText(response) {
+  if (!response) return '';
+
+  const direct = [
+    response.content,
+    response.output_text,
+    response.text,
+    response.message?.content,
+    response.message?.text,
+    response.choices?.[0]?.message?.content,
+    response.choices?.[0]?.message?.text,
+    response.choices?.[0]?.text,
+  ];
+  for (const value of direct) {
+    const text = textFromSecondaryContent(value);
+    if (text) return text;
+  }
+
+  const outputs = Array.isArray(response.output) ? response.output : [];
+  for (const item of outputs) {
+    const text = textFromSecondaryContent(item?.content ?? item?.text ?? item?.output_text);
+    if (text) return text;
+  }
+
+  const reasoning = [
+    response.reasoning_content,
+    response.reasoning,
+    response.message?.reasoning_content,
+    response.message?.reasoning,
+    response.choices?.[0]?.message?.reasoning_content,
+    response.choices?.[0]?.message?.reasoning,
+  ];
+  for (const value of reasoning) {
+    const text = textFromSecondaryContent(value);
+    if (text) return text;
+  }
+
+  return '';
+}
+
 async function generateDirectorText(quietPrompt, sceneCount = 1) {
   const s = settings();
   if (!s.tagUseSecondaryApi) {
@@ -1413,10 +1463,14 @@ async function generateDirectorText(quietPrompt, sceneCount = 1) {
     chat_completion_source: 'custom',
     custom_url: customUrl,
     secret_id: secretId
-  }, {}, true);
+  }, {}, false);
 
-  const content = String(response?.content || '').trim();
-  if (!content) throw new Error('TAG 副 API 返回了空内容');
+  const content = extractSecondaryApiText(response);
+  if (!content) {
+    const finishReason = String(response?.choices?.[0]?.finish_reason || response?.finish_reason || '').trim();
+    const detail = finishReason ? '（finish_reason: ' + finishReason + '）' : '';
+    throw new Error('TAG 副 API 返回了空内容' + detail);
+  }
   return content;
 }
 
