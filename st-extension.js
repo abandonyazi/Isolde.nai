@@ -2195,16 +2195,23 @@ async function downloadIsoldeMedia(media, button, watermarked = false) {
     const suffix = watermarked ? '-watermarked' : '';
     const fileName = 'isolde-' + (seed || Date.now()) + suffix + '.' + extension;
 
-    // TauriTavern already patches this window's blob URLs and a[download]
-    // into its native cross-platform file-delivery bridge. Let the host own
-    // that path instead of pre-empting it with navigator.share/WebView hacks.
+    // TauriTavern exposes SillyTavern's download() as a native file delivery
+    // operation. Await it so we only show success after the host reports that
+    // the file was actually delivered.
     if (isTauriTavernHost()) {
-      fallbackBlobDownload(blob, fileName);
+      const result = await Promise.resolve(download(blob, fileName, mimeType));
+      if (result?.delivered !== false) {
+        toast(watermarked ? '水印版已保存' : '图片已保存', 'success');
+      }
       return;
     }
 
     const shareResult = await tryNativeFileShare(blob, fileName, mimeType);
-    if (shareResult === 'shared' || shareResult === 'cancelled') return;
+    if (shareResult === 'shared') {
+      toast(watermarked ? '水印版已保存' : '图片已保存', 'success');
+      return;
+    }
+    if (shareResult === 'cancelled') return;
 
     // Android WebViews often ignore programmatic downloads for blob: URLs.
     // For the normal download button, prefer the already saved same-origin media URL.
@@ -2212,10 +2219,12 @@ async function downloadIsoldeMedia(media, button, watermarked = false) {
     // open the image in a real tab so it can be saved from the native UI.
     if (!watermarked && isAndroidWebView()) {
       fallbackDirectMediaDownload(media.url, fileName);
+      toast('图片已保存', 'success');
       return;
     }
 
     fallbackBlobDownload(blob, fileName);
+    toast(watermarked ? '水印版已保存' : '图片已保存', 'success');
   } catch (error) {
     console.error('[Isolde.nai] download failed', error);
     toast((error && error.message) || (watermarked ? '水印版下载失败' : '下载失败'), 'error');
