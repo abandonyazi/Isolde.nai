@@ -12,7 +12,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.91';
+const EXTENSION_ASSET_VERSION = '0.9.92';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -2081,16 +2081,65 @@ function isIOSLike() {
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
-function fallbackBlobDownload(blob, fileName) {
-  const url = URL.createObjectURL(blob);
+function isAndroidLike() {
+  return /Android/i.test(navigator.userAgent);
+}
+
+function isAndroidWebView() {
+  const ua = navigator.userAgent || '';
+  return /Android/i.test(ua) && (/\bwv\b/i.test(ua) || /Version\/\d+(?:\.\d+)*\s+Chrome\//i.test(ua));
+}
+
+function prefersNativeFileShare() {
+  if (isIOSLike() || isAndroidLike()) return true;
+  if (navigator.userAgentData?.mobile) return true;
+  try {
+    return navigator.maxTouchPoints > 1 && window.matchMedia?.('(pointer: coarse)')?.matches === true;
+  } catch {
+    return false;
+  }
+}
+
+async function tryNativeFileShare(blob, fileName, mimeType) {
+  if (!prefersNativeFileShare() || !navigator.share || typeof File === 'undefined') return 'unsupported';
+  try {
+    const file = new File([blob], fileName, { type: mimeType || blob.type || 'application/octet-stream' });
+    const shareData = { files: [file] };
+    if (navigator.canShare && !navigator.canShare(shareData)) return 'unsupported';
+    await navigator.share(shareData);
+    return 'shared';
+  } catch (error) {
+    if (error?.name === 'AbortError') return 'cancelled';
+    console.warn('[Isolde.nai] native file share failed, falling back to browser download', error);
+    return 'failed';
+  }
+}
+
+function triggerDownloadLink(url, fileName) {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = fileName;
-  anchor.style.display = 'none';
+  anchor.target = '_blank';
+  anchor.rel = 'noopener';
+  anchor.style.position = 'fixed';
+  anchor.style.left = '-10000px';
+  anchor.style.top = '0';
+  anchor.style.width = '1px';
+  anchor.style.height = '1px';
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function fallbackBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  triggerDownloadLink(url, fileName);
+  // Some WebViews finish handling blob URLs after the click task has returned.
+  setTimeout(() => URL.revokeObjectURL(url), 300000);
+}
+
+function fallbackDirectMediaDownload(url, fileName) {
+  triggerDownloadLink(url, fileName);
 }
 
 async function downloadIsoldeMedia(media, button, watermarked = false) {
@@ -2108,18 +2157,16 @@ async function downloadIsoldeMedia(media, button, watermarked = false) {
     const suffix = watermarked ? '-watermarked' : '';
     const fileName = 'isolde-' + (seed || Date.now()) + suffix + '.' + extension;
 
-    if (isIOSLike() && navigator.share && typeof File !== 'undefined') {
-      const file = new File([blob], fileName, { type: mimeType });
-      const shareData = { files: [file] };
-      try {
-        if (!navigator.canShare || navigator.canShare(shareData)) {
-          await navigator.share(shareData);
-          return;
-        }
-      } catch (error) {
-        if (error && error.name === 'AbortError') return;
-        console.warn('[Isolde.nai] iOS share failed, falling back to download', error);
-      }
+    const shareResult = await tryNativeFileShare(blob, fileName, mimeType);
+    if (shareResult === 'shared' || shareResult === 'cancelled') return;
+
+    // Android WebViews often ignore programmatic downloads for blob: URLs.
+    // For the normal download button, prefer the already saved same-origin media URL.
+    // Browsers that honor download save it directly; browsers that do not will at least
+    // open the image in a real tab so it can be saved from the native UI.
+    if (!watermarked && isAndroidWebView()) {
+      fallbackDirectMediaDownload(media.url, fileName);
+      return;
     }
 
     fallbackBlobDownload(blob, fileName);
