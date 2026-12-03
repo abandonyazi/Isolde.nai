@@ -13,7 +13,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.101';
+const EXTENSION_ASSET_VERSION = '0.9.102';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -1488,7 +1488,10 @@ async function generateDirectorText(quietPrompt, sceneCount = 1) {
     throw new Error('当前酒馆版本不支持独立 TAG API 请求');
   }
 
-  const maxTokens = Math.min(8192, Math.max(1600, 1000 + Math.max(1, Number(sceneCount) || 1) * 700));
+  // Reasoning-heavy relays can spend a large part of max_tokens before they
+  // emit final content. Keep this generous like mature ST image plugins do,
+  // otherwise the request may succeed while the visible answer stays empty.
+  const maxTokens = 65535;
   const response = await context.ChatCompletionService.processRequest({
     stream: false,
     messages: [{ role: 'user', content: quietPrompt }],
@@ -1496,7 +1499,10 @@ async function generateDirectorText(quietPrompt, sceneCount = 1) {
     model,
     chat_completion_source: 'custom',
     custom_url: customUrl,
-    secret_id: secretId
+    secret_id: secretId,
+    tool_choice: 'none',
+    presence_penalty: 0,
+    frequency_penalty: 0
   }, {}, false);
 
   const extracted = extractSecondaryApiText(response);
