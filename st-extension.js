@@ -13,7 +13,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.102';
+const EXTENSION_ASSET_VERSION = '0.9.103';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -1488,14 +1488,9 @@ async function generateDirectorText(quietPrompt, sceneCount = 1) {
     throw new Error('当前酒馆版本不支持独立 TAG API 请求');
   }
 
-  // Reasoning-heavy relays can spend a large part of max_tokens before they
-  // emit final content. Keep this generous like mature ST image plugins do,
-  // otherwise the request may succeed while the visible answer stays empty.
-  const maxTokens = 65535;
   const response = await context.ChatCompletionService.processRequest({
     stream: false,
     messages: [{ role: 'user', content: quietPrompt }],
-    max_tokens: maxTokens,
     model,
     chat_completion_source: 'custom',
     custom_url: customUrl,
