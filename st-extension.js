@@ -12,7 +12,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.92';
+const EXTENSION_ASSET_VERSION = '0.9.93';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -2076,6 +2076,14 @@ function scheduleDecorateAllIsoldeMedia() {
   });
 }
 
+function isTauriTavernHost() {
+  try {
+    return Boolean(window.__TAURITAVERN__);
+  } catch {
+    return false;
+  }
+}
+
 function isIOSLike() {
   return /iPad|iPhone|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2119,8 +2127,13 @@ function triggerDownloadLink(url, fileName) {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = fileName;
-  anchor.target = '_blank';
-  anchor.rel = 'noopener';
+  // TauriTavern owns same-origin a[download] and routes it through its native
+  // file-delivery bridge. Keep the anchor browser-standard so its capture
+  // listener can intercept it without window.open/new-window semantics.
+  if (!isTauriTavernHost()) {
+    anchor.target = '_blank';
+    anchor.rel = 'noopener';
+  }
   anchor.style.position = 'fixed';
   anchor.style.left = '-10000px';
   anchor.style.top = '0';
@@ -2156,6 +2169,14 @@ async function downloadIsoldeMedia(media, button, watermarked = false) {
     const seed = String(media.isolde_seed || '').trim();
     const suffix = watermarked ? '-watermarked' : '';
     const fileName = 'isolde-' + (seed || Date.now()) + suffix + '.' + extension;
+
+    // TauriTavern already patches this window's blob URLs and a[download]
+    // into its native cross-platform file-delivery bridge. Let the host own
+    // that path instead of pre-empting it with navigator.share/WebView hacks.
+    if (isTauriTavernHost()) {
+      fallbackBlobDownload(blob, fileName);
+      return;
+    }
 
     const shareResult = await tryNativeFileShare(blob, fileName, mimeType);
     if (shareResult === 'shared' || shareResult === 'cancelled') return;
