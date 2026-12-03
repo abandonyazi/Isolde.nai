@@ -2546,6 +2546,13 @@ async function deleteCurrentWorkbenchResult(){
   clearCurrentResult();
   showToast(galleryId!==null&&galleryId!==undefined&&galleryId!==''?'图片已删除':'工作台图片已移除');
 }
+function isTauriTavernHost(){
+  try{
+    return Boolean(window.__TAURITAVERN__ || window.parent?.__TAURITAVERN__);
+  }catch{
+    return false;
+  }
+}
 function isIOSLike(){
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
 }
@@ -2652,8 +2659,10 @@ function fallbackDownload(blob,name){
   const a=document.createElement('a');
   a.href=url;
   a.download=name;
-  a.target='_blank';
-  a.rel='noopener';
+  if(!isTauriTavernHost()){
+    a.target='_blank';
+    a.rel='noopener';
+  }
   a.style.position='fixed';
   a.style.left='-10000px';
   a.style.top='0';
@@ -2665,6 +2674,13 @@ function fallbackDownload(blob,name){
   setTimeout(()=>URL.revokeObjectURL(url),300000);
 }
 async function saveBlob(blob,name){
+  // TauriTavern patches same-origin iframe downloads and delivers them through
+  // its native host bridge. Use the browser-standard a[download] path so the
+  // host can stage and save the file on Android, iOS and desktop.
+  if(isTauriTavernHost()){
+    fallbackDownload(blob,name);
+    return true;
+  }
   const shareResult=await tryNativeFileShare(blob,name);
   if(shareResult==='shared')return true;
   if(shareResult==='cancelled')return false;
