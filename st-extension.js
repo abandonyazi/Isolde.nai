@@ -3,17 +3,17 @@ import {
   eventSource,
   event_types,
   generateQuietPrompt,
+  getRequestHeaders,
   saveSettingsDebounced,
 } from '../../../../script.js';
 import { extension_settings } from '../../../extensions.js';
-import { ConnectionManagerRequestService } from '../../shared.js';
 import { getContext } from '../../../st-context.js';
 import { download, saveBase64AsFile } from '../../../utils.js';
 import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.97';
+const EXTENSION_ASSET_VERSION = '0.9.98';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -313,7 +313,7 @@ function installOrbDragging() {
 
   applyOrbPosition();
 }
-const DEFAULTS = { enabled: true, orbVisible: true, mode: 'smart', interval: 3, count: 2, contextMessages: 12, cycleSlotsUsed: 0, smartSize: 'normal', fixedSize: '832x1216', tagUseSecondaryApi: false, tagSecondaryProfileId: '' };
+const DEFAULTS = { enabled: true, orbVisible: true, mode: 'smart', interval: 3, count: 2, contextMessages: 12, cycleSlotsUsed: 0, smartSize: 'normal', fixedSize: '832x1216', tagUseSecondaryApi: false, tagSecondaryUrl: '', tagSecondaryModel: '', tagSecondarySecretId: '' };
 
 let roundCounter = 0;
 let running = false;
@@ -412,7 +412,10 @@ function settings() {
   value.enabled = Boolean(value.enabled);
   value.orbVisible = value.orbVisible !== false;
   value.tagUseSecondaryApi = Boolean(value.tagUseSecondaryApi);
-  value.tagSecondaryProfileId = String(value.tagSecondaryProfileId || '');
+  value.tagSecondaryUrl = String(value.tagSecondaryUrl || '').trim();
+  value.tagSecondaryModel = String(value.tagSecondaryModel || '').trim();
+  value.tagSecondarySecretId = String(value.tagSecondarySecretId || '').trim();
+  delete value.tagSecondaryProfileId;
   return value;
 }
 
@@ -449,11 +452,6 @@ function toast(message, type = 'info') {
   if (api) api.call(toaster, message, 'Isolde.nai');
 }
 
-function connectionProfiles() {
-  const manager = extension_settings.connectionManager;
-  return Array.isArray(manager?.profiles) ? manager.profiles.filter((profile) => profile && profile.id) : [];
-}
-
 function renderControls() {
   if (!popover) return;
   const s = settings();
@@ -463,25 +461,16 @@ function renderControls() {
   const count = popover.querySelector('[data-isolde-count]');
   const size = popover.querySelector('[data-isolde-size]');
   const tagSecondary = popover.querySelector('[data-isolde-tag-secondary]');
-  const tagProfile = popover.querySelector('[data-isolde-tag-profile]');
+  const tagFields = popover.querySelector('[data-isolde-tag-secondary-fields]');
+  const tagUrl = popover.querySelector('[data-isolde-tag-url]');
+  const tagModel = popover.querySelector('[data-isolde-tag-model]');
+  const tagKeyStatus = popover.querySelector('[data-isolde-tag-key-status]');
   if (enabled) enabled.checked = s.enabled;
   if (tagSecondary) tagSecondary.checked = s.tagUseSecondaryApi;
-  if (tagProfile) {
-    const profiles = connectionProfiles();
-    const currentProfileId = String(extension_settings.connectionManager?.selectedProfile || '');
-    tagProfile.innerHTML = [
-      '<option value="">选择副 API</option>',
-      ...profiles.map((profile) => {
-        const name = String(profile.name || profile.model || profile.id);
-        const current = String(profile.id) === currentProfileId ? ' · 当前连接' : '';
-        return '<option value="' + String(profile.id).replace(/"/g, '&quot;') + '">' + (name + current).replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</option>';
-      }),
-    ].join('');
-    tagProfile.value = profiles.some((profile) => String(profile.id) === s.tagSecondaryProfileId)
-      ? s.tagSecondaryProfileId
-      : '';
-    tagProfile.disabled = !s.tagUseSecondaryApi;
-  }
+  if (tagFields) tagFields.hidden = !s.tagUseSecondaryApi;
+  if (tagUrl && document.activeElement !== tagUrl) tagUrl.value = s.tagSecondaryUrl;
+  if (tagModel && document.activeElement !== tagModel) tagModel.value = s.tagSecondaryModel;
+  if (tagKeyStatus) tagKeyStatus.textContent = s.tagSecondarySecretId ? 'Key 已保存' : 'Key 未保存';
   if (mode) mode.value = s.mode;
   if (interval) interval.value = String(s.interval);
   if (count) count.value = String(s.count);
@@ -541,8 +530,12 @@ function createUi() {
     '</div>',
     '<div class="isolde-toggle"><span>启用酒馆配图</span><input data-isolde-enabled type="checkbox" aria-label="启用酒馆配图"></div>',
     '<div class="isolde-toggle"><span>TAG 使用副 API</span><input data-isolde-tag-secondary type="checkbox" aria-label="TAG 使用副 API"></div>',
+    '<div class="isolde-grid" data-isolde-tag-secondary-fields hidden>',
+      '<label style="grid-column:1 / -1">副 API URL<input data-isolde-tag-url type="url" inputmode="url" autocomplete="off" placeholder="https://example.com/v1"></label>',
+      '<label style="grid-column:1 / -1">模型<input data-isolde-tag-model type="text" autocomplete="off" placeholder="例如 gpt-4.1-mini"></label>',
+      '<label style="grid-column:1 / -1">API Key<div style="display:flex;gap:8px;align-items:center"><input data-isolde-tag-key type="password" autocomplete="new-password" placeholder="输入后点保存" style="flex:1;min-width:0"><button type="button" class="isolde-btn" data-isolde-tag-save-key style="flex:0 0 auto">保存 Key</button></div><small class="isolde-status" data-isolde-tag-key-status>Key 未保存</small></label>',
+    '</div>',
     '<div class="isolde-grid">',
-      '<label style="grid-column:1 / -1">副 API<select data-isolde-tag-profile aria-label="TAG 副 API"><option value="">选择副 API</option></select></label>',
       '<label>模式<select data-isolde-mode><option value="smart">智能判断</option><option value="fixed">固定触发</option></select></label>',
       '<label>张数 · 必达<input data-isolde-count type="number" inputmode="numeric" min="1" max="12" step="1"></label>',
       '<label style="grid-column:1 / -1">画幅<select data-isolde-size aria-label="画幅"></select></label>',
@@ -584,23 +577,46 @@ function createUi() {
   });
   const tagSecondaryControl = popover.querySelector('[data-isolde-tag-secondary]');
   if (tagSecondaryControl) tagSecondaryControl.addEventListener('change', (event) => {
-    const s = settings();
-    const enabled = Boolean(event.target.checked);
-    if (enabled && !connectionProfiles().length) {
-      event.target.checked = false;
-      s.tagUseSecondaryApi = false;
-      toast('先在酒馆的 API 连接配置里保存一个副连接。', 'warning');
-      save();
-      return;
-    }
-    s.tagUseSecondaryApi = enabled;
+    settings().tagUseSecondaryApi = Boolean(event.target.checked);
     save();
   });
 
-  const tagProfileControl = popover.querySelector('[data-isolde-tag-profile]');
-  if (tagProfileControl) tagProfileControl.addEventListener('change', (event) => {
-    settings().tagSecondaryProfileId = String(event.target.value || '');
+  const tagUrlControl = popover.querySelector('[data-isolde-tag-url]');
+  if (tagUrlControl) tagUrlControl.addEventListener('change', (event) => {
+    settings().tagSecondaryUrl = normalizeSecondaryApiBase(event.target.value);
+    event.target.value = settings().tagSecondaryUrl;
     save();
+  });
+
+  const tagModelControl = popover.querySelector('[data-isolde-tag-model]');
+  if (tagModelControl) tagModelControl.addEventListener('change', (event) => {
+    settings().tagSecondaryModel = String(event.target.value || '').trim();
+    save();
+  });
+
+  const tagSaveKeyControl = popover.querySelector('[data-isolde-tag-save-key]');
+  const tagKeyControl = popover.querySelector('[data-isolde-tag-key]');
+  if (tagSaveKeyControl) tagSaveKeyControl.addEventListener('click', async () => {
+    const key = String(tagKeyControl?.value || '').trim();
+    if (!key) {
+      toast('先输入副 API Key。', 'warning');
+      return;
+    }
+    tagSaveKeyControl.disabled = true;
+    const oldText = tagSaveKeyControl.textContent;
+    tagSaveKeyControl.textContent = '保存中…';
+    try {
+      await saveSecondaryApiKey(key);
+      if (tagKeyControl) tagKeyControl.value = '';
+      toast('副 API Key 已安全保存。', 'success');
+    } catch (error) {
+      console.error('[Isolde.nai] save secondary API key failed', error);
+      toast(error?.message || '副 API Key 保存失败', 'error');
+    } finally {
+      tagSaveKeyControl.disabled = false;
+      tagSaveKeyControl.textContent = oldText;
+      renderControls();
+    }
   });
 
 
@@ -1233,33 +1249,102 @@ function repairDirectorPrompt(messageId, count, anchorEntries, acceptedRefs, rej
   ].join('\n');
 }
 
+function normalizeSecondaryApiBase(value) {
+  let url = String(value || '').trim().replace(/\/+$/, '');
+  url = url.replace(/\/chat\/completions$/i, '');
+  return url;
+}
+
+async function secretStateSnapshot() {
+  const response = await fetch('/api/secrets/read', {
+    method: 'POST',
+    headers: getRequestHeaders({ omitContentType: true }),
+  });
+  if (!response.ok) throw new Error('无法读取酒馆密钥状态');
+  return await response.json();
+}
+
+async function secretMutation(path, body) {
+  const response = await fetch('/api/secrets/' + path, {
+    method: 'POST',
+    headers: getRequestHeaders(),
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error('酒馆密钥保存失败');
+  if (response.status === 204) return null;
+  return await response.json().catch(() => null);
+}
+
+async function saveSecondaryApiKey(value) {
+  const s = settings();
+  const keyType = 'api_key_custom';
+  const oldSecondaryId = String(s.tagSecondarySecretId || '');
+  const before = await secretStateSnapshot();
+  const customSecrets = Array.isArray(before?.[keyType]) ? before[keyType] : [];
+  const activeBefore = customSecrets.find((item) => item?.active)?.id || '';
+
+  const created = await secretMutation('write', {
+    key: keyType,
+    value,
+    label: 'Isolde.nai TAG 副 API',
+  });
+  const newId = String(created?.id || '');
+  if (!newId) throw new Error('副 API Key 没有保存成功');
+
+  try {
+    if (activeBefore && activeBefore !== oldSecondaryId && activeBefore !== newId) {
+      await secretMutation('rotate', { key: keyType, id: activeBefore });
+    }
+    if (oldSecondaryId && oldSecondaryId !== newId) {
+      await secretMutation('delete', { key: keyType, id: oldSecondaryId });
+    }
+  } catch (error) {
+    console.warn('[Isolde.nai] secondary secret cleanup failed', error);
+  }
+
+  s.tagSecondarySecretId = newId;
+  save();
+  return newId;
+}
+
 async function generateDirectorText(quietPrompt, sceneCount = 1) {
   const s = settings();
   if (!s.tagUseSecondaryApi) {
     return await generateQuietPrompt({ quietPrompt });
   }
 
-  const profileId = String(s.tagSecondaryProfileId || '').trim();
-  if (!profileId) {
-    throw new Error('已启用 TAG 副 API，但还没有选择连接配置');
+  const customUrl = normalizeSecondaryApiBase(s.tagSecondaryUrl);
+  const model = String(s.tagSecondaryModel || '').trim();
+  const secretId = String(s.tagSecondarySecretId || '').trim();
+  if (!customUrl) throw new Error('已启用 TAG 副 API，但还没有填写 URL');
+  if (!model) throw new Error('已启用 TAG 副 API，但还没有填写模型');
+  if (!secretId) throw new Error('已启用 TAG 副 API，但还没有保存 API Key');
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(customUrl);
+  } catch {
+    throw new Error('TAG 副 API URL 格式不正确');
   }
-  const profile = connectionProfiles().find((item) => String(item.id) === profileId);
-  if (!profile) {
-    throw new Error('TAG 副 API 连接配置不存在，请重新选择');
+  if (!/^https?:$/.test(parsedUrl.protocol)) throw new Error('TAG 副 API URL 只支持 http / https');
+
+  const context = getContext();
+  if (!context?.ChatCompletionService?.processRequest) {
+    throw new Error('当前酒馆版本不支持独立 TAG API 请求');
   }
 
   const maxTokens = Math.min(8192, Math.max(1600, 1000 + Math.max(1, Number(sceneCount) || 1) * 700));
-  const response = await ConnectionManagerRequestService.sendRequest(
-    profileId,
-    [{ role: 'user', content: quietPrompt }],
-    maxTokens,
-    {
-      stream: false,
-      extractData: true,
-      includePreset: false,
-      includeInstruct: true,
-    },
-  );
+  const response = await context.ChatCompletionService.processRequest({
+    stream: false,
+    messages: [{ role: 'user', content: quietPrompt }],
+    max_tokens: maxTokens,
+    model,
+    chat_completion_source: 'custom',
+    custom_url: customUrl,
+    secret_id: secretId,
+    temperature: 0.4,
+  }, {}, true);
+
   const content = String(response?.content || '').trim();
   if (!content) throw new Error('TAG 副 API 返回了空内容');
   return content;
