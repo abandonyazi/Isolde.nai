@@ -98,6 +98,7 @@ let preparedGalleryZip = null;
 let sortMode = '';
 let sortDragState = null;
 let activeSortHost = null;
+const pendingHostDownloads = new Map();
 
 
 
@@ -2654,6 +2655,29 @@ async function saveImageBlob(blob,name){
   const output=await encodeHighQualityJpeg(blob,.98);
   return saveBlob(output,withExtension(name,'jpg'));
 }
+async function requestHostDownload(blob,name){
+  if(window.parent===window)throw new Error('酒馆宿主不可用');
+  const requestId='isolde-download-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  const bytes=await blob.arrayBuffer();
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{
+      pendingHostDownloads.delete(requestId);
+      reject(new Error('酒馆下载响应超时'));
+    },300000);
+    pendingHostDownloads.set(requestId,{
+      resolve:(value)=>{clearTimeout(timer);resolve(value);},
+      reject:(error)=>{clearTimeout(timer);reject(error);}
+    });
+    window.parent.postMessage({
+      source:'isolde-nai-web',
+      type:'hostDownload',
+      requestId,
+      fileName:String(name||'isolde-download'),
+      mimeType:String(blob.type||'application/octet-stream'),
+      bytes
+    },window.location.origin);
+  });
+}
 function fallbackDownload(blob,name){
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -2674,12 +2698,12 @@ function fallbackDownload(blob,name){
   setTimeout(()=>URL.revokeObjectURL(url),300000);
 }
 async function saveBlob(blob,name){
-  // TauriTavern patches same-origin iframe downloads and delivers them through
-  // its native host bridge. Use the browser-standard a[download] path so the
-  // host can stage and save the file on Android, iOS and desktop.
-  if(isTauriTavernHost()){
-    fallbackDownload(blob,name);
-    return true;
+  // The workbench iframe lives inside Isolde.nai's Shadow DOM. TauriTavern's
+  // iframe scanner cannot see through that boundary on Android, so hand the
+  // prepared bytes back to the Tavern parent and let its native download()
+  // implementation perform the actual delivery.
+  if(isTauriTavernHost()&&window.parent!==window){
+    return requestHostDownload(blob,name);
   }
   const shareResult=await tryNativeFileShare(blob,name);
   if(shareResult==='shared')return true;
@@ -4907,6 +4931,14 @@ els.keepNaiMetadata?.addEventListener('change',()=>{
 window.addEventListener('message',async(event)=>{
   const data=event.data;
   if(event.origin!==window.location.origin||!data||data.source!=='isolde-nai-st'||!data.requestId)return;
+  if(data.type==='hostDownloadResult'){
+    const pending=pendingHostDownloads.get(data.requestId);
+    if(!pending)return;
+    pendingHostDownloads.delete(data.requestId);
+    if(data.ok===false)pending.reject(new Error(data.error||'酒馆下载失败'));
+    else pending.resolve(data.delivered!==false);
+    return;
+  }
   if(data.type==='getAnchors'){
     event.source?.postMessage({
       source:'isolde-nai-web',
