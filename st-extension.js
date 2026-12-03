@@ -13,7 +13,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.103';
+const EXTENSION_ASSET_VERSION = '0.9.104';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -313,7 +313,7 @@ function installOrbDragging() {
 
   applyOrbPosition();
 }
-const DEFAULTS = { enabled: true, orbVisible: true, mode: 'smart', interval: 3, count: 2, contextMessages: 12, cycleSlotsUsed: 0, smartSize: 'normal', fixedSize: '832x1216', tagUseSecondaryApi: false, tagSecondaryUrl: '', tagSecondaryModel: '', tagSecondarySecretId: '' };
+const DEFAULTS = { enabled: true, orbVisible: true, mode: 'smart', interval: 3, count: 2, contextMessages: 12, cycleSlotsUsed: 0, smartSize: 'normal', fixedSize: '832x1216', tagUseSecondaryApi: false, tagSecondaryUrl: '', tagSecondaryModel: '', tagSecondarySecretId: '', tagSecondaryStream: true };
 
 let roundCounter = 0;
 let running = false;
@@ -416,6 +416,7 @@ function settings() {
   value.tagSecondaryUrl = String(value.tagSecondaryUrl || '').trim();
   value.tagSecondaryModel = String(value.tagSecondaryModel || '').trim();
   value.tagSecondarySecretId = String(value.tagSecondarySecretId || '').trim();
+  value.tagSecondaryStream = value.tagSecondaryStream !== false;
   delete value.tagSecondaryProfileId;
   return value;
 }
@@ -465,12 +466,14 @@ function renderControls() {
   const tagFields = popover.querySelector('[data-isolde-tag-secondary-fields]');
   const tagUrl = popover.querySelector('[data-isolde-tag-url]');
   const tagModel = popover.querySelector('[data-isolde-tag-model]');
+  const tagStream = popover.querySelector('[data-isolde-tag-stream]');
   const tagKeyStatus = popover.querySelector('[data-isolde-tag-key-status]');
   if (enabled) enabled.checked = s.enabled;
   if (tagSecondary) tagSecondary.checked = s.tagUseSecondaryApi;
   if (tagFields) tagFields.hidden = !s.tagUseSecondaryApi;
   if (tagUrl && document.activeElement !== tagUrl) tagUrl.value = s.tagSecondaryUrl;
   if (tagModel && document.activeElement !== tagModel) tagModel.value = s.tagSecondaryModel;
+  if (tagStream) tagStream.checked = s.tagSecondaryStream !== false;
   const tagModelList = popover.querySelector('[data-isolde-tag-model-list]');
   if (tagModelList) {
     tagModelList.innerHTML = secondaryTagModels
@@ -541,6 +544,7 @@ function createUi() {
       '<label style="grid-column:1 / -1">副 API URL<input data-isolde-tag-url type="url" inputmode="url" autocomplete="off" placeholder="https://example.com/v1"></label>',
       '<label style="grid-column:1 / -1">模型<div style="display:flex;gap:8px;align-items:center"><input data-isolde-tag-model list="isolde-tag-model-list" type="text" autocomplete="off" placeholder="选择或手填模型" style="flex:1;min-width:0"><button type="button" class="isolde-btn" data-isolde-tag-fetch-models style="flex:0 0 auto">拉取模型</button></div><datalist id="isolde-tag-model-list" data-isolde-tag-model-list></datalist></label>',
       '<label style="grid-column:1 / -1">API Key<div style="display:flex;gap:8px;align-items:center"><input data-isolde-tag-key type="password" autocomplete="new-password" placeholder="输入后点保存" style="flex:1;min-width:0"><button type="button" class="isolde-btn" data-isolde-tag-save-key style="flex:0 0 auto">保存 Key</button></div><small class="isolde-status" data-isolde-tag-key-status>Key 未保存</small></label>',
+      '<div class="isolde-toggle" style="grid-column:1 / -1"><span>流式 TAG</span><input data-isolde-tag-stream type="checkbox" aria-label="副 API 流式生成 TAG"></div>',
     '</div>',
     '<div class="isolde-grid">',
       '<label>模式<select data-isolde-mode><option value="smart">智能判断</option><option value="fixed">固定触发</option></select></label>',
@@ -598,6 +602,12 @@ function createUi() {
   const tagModelControl = popover.querySelector('[data-isolde-tag-model]');
   if (tagModelControl) tagModelControl.addEventListener('change', (event) => {
     settings().tagSecondaryModel = String(event.target.value || '').trim();
+    save();
+  });
+
+  const tagStreamControl = popover.querySelector('[data-isolde-tag-stream]');
+  if (tagStreamControl) tagStreamControl.addEventListener('change', (event) => {
+    settings().tagSecondaryStream = Boolean(event.target.checked);
     save();
   });
 
@@ -1488,8 +1498,9 @@ async function generateDirectorText(quietPrompt, sceneCount = 1) {
     throw new Error('当前酒馆版本不支持独立 TAG API 请求');
   }
 
+  const useStream = s.tagSecondaryStream !== false;
   const response = await context.ChatCompletionService.processRequest({
-    stream: false,
+    stream: useStream,
     messages: [{ role: 'user', content: quietPrompt }],
     model,
     chat_completion_source: 'custom',
@@ -1499,6 +1510,26 @@ async function generateDirectorText(quietPrompt, sceneCount = 1) {
     presence_penalty: 0,
     frequency_penalty: 0
   }, {}, false);
+
+  if (useStream) {
+    if (typeof response !== 'function') {
+      throw new Error('TAG 副 API 流式响应格式异常');
+    }
+    let streamedText = '';
+    let streamedReasoning = '';
+    for await (const chunk of response()) {
+      const text = String(chunk?.text || '').trim();
+      if (text) streamedText = text;
+      const reasoning = String(chunk?.state?.reasoning || '').trim();
+      if (reasoning) streamedReasoning = reasoning;
+    }
+    const finalText = streamedText.trim() || streamedReasoning.trim();
+    if (!finalText) throw new Error('TAG 副 API 流式返回了空内容');
+    if (!streamedText && streamedReasoning) {
+      console.warn('[Isolde.nai] secondary TAG stream used reasoning fallback');
+    }
+    return finalText;
+  }
 
   const extracted = extractSecondaryApiText(response);
   if (!extracted.text) {
