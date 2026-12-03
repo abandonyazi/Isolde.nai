@@ -13,7 +13,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.100';
+const EXTENSION_ASSET_VERSION = '0.9.101';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -1380,52 +1380,86 @@ async function fetchSecondaryApiModels() {
 
 function textFromSecondaryContent(value) {
   if (typeof value === 'string') return value.trim();
-  if (!Array.isArray(value)) return '';
-  return value.map((part) => {
-    if (typeof part === 'string') return part;
-    if (!part || typeof part !== 'object') return '';
-    return part.text ?? part.content ?? part.output_text ?? part.value ?? '';
-  }).map((part) => String(part || '').trim()).filter(Boolean).join('\n').trim();
+  if (Array.isArray(value)) {
+    return value
+      .map((part) => textFromSecondaryContent(part))
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+  }
+  if (!value || typeof value !== 'object') return '';
+
+  for (const field of ['text', 'output_text', 'value']) {
+    const text = textFromSecondaryContent(value[field]);
+    if (text) return text;
+  }
+  if ('content' in value) {
+    const text = textFromSecondaryContent(value.content);
+    if (text) return text;
+  }
+  return '';
 }
 
 function extractSecondaryApiText(response) {
-  if (!response) return '';
+  if (!response) return { text: '', source: '' };
 
-  const direct = [
-    response.content,
-    response.output_text,
-    response.text,
-    response.message?.content,
-    response.message?.text,
-    response.choices?.[0]?.message?.content,
-    response.choices?.[0]?.message?.text,
-    response.choices?.[0]?.text,
+  const choice = Array.isArray(response.choices)
+    ? (response.choices.find((item) => item && (item.index === 0 || item.index === undefined)) || response.choices[0])
+    : null;
+
+  // Final answer always wins. Keep the list deliberately small: standard
+  // OpenAI-compatible shapes plus the common Responses-style output_text.
+  const finalCandidates = [
+    ['choices[0].message.content', choice?.message?.content],
+    ['choices[0].message.text', choice?.message?.text],
+    ['choices[0].text', choice?.text],
+    ['output_text', response.output_text],
+    ['message.content', response.message?.content],
+    ['message.text', response.message?.text],
+    ['content', response.content],
+    ['text', response.text],
   ];
-  for (const value of direct) {
+  for (const [source, value] of finalCandidates) {
     const text = textFromSecondaryContent(value);
-    if (text) return text;
+    if (text) return { text, source };
   }
 
   const outputs = Array.isArray(response.output) ? response.output : [];
-  for (const item of outputs) {
-    const text = textFromSecondaryContent(item?.content ?? item?.text ?? item?.output_text);
-    if (text) return text;
+  for (let index = 0; index < outputs.length; index++) {
+    const text = textFromSecondaryContent(outputs[index]?.content ?? outputs[index]?.output_text ?? outputs[index]?.text);
+    if (text) return { text, source: 'output[' + index + ']' };
   }
 
-  const reasoning = [
-    response.reasoning_content,
-    response.reasoning,
-    response.message?.reasoning_content,
-    response.message?.reasoning,
-    response.choices?.[0]?.message?.reasoning_content,
-    response.choices?.[0]?.message?.reasoning,
+  // Some reasoning models / relays return an empty final answer but put the
+  // usable JSON in reasoning fields. Only touch these after every final-answer
+  // shape above is empty.
+  const reasoningCandidates = [
+    ['choices[0].message.reasoning_content', choice?.message?.reasoning_content],
+    ['choices[0].message.reasoning', choice?.message?.reasoning],
+    ['choices[0].message.thinking', choice?.message?.thinking],
+    ['message.reasoning_content', response.message?.reasoning_content],
+    ['message.reasoning', response.message?.reasoning],
+    ['reasoning_content', response.reasoning_content],
+    ['reasoning', response.reasoning],
+    ['thinking', response.thinking],
   ];
-  for (const value of reasoning) {
+  for (const [source, value] of reasoningCandidates) {
     const text = textFromSecondaryContent(value);
-    if (text) return text;
+    if (text) return { text, source };
   }
 
-  return '';
+  return { text: '', source: '' };
+}
+
+function describeSecondaryApiResponse(response) {
+  if (!response || typeof response !== 'object') return String(typeof response || 'unknown');
+  const topKeys = Object.keys(response).slice(0, 8);
+  const choice = Array.isArray(response.choices) ? response.choices[0] : null;
+  const choiceKeys = choice && typeof choice === 'object' ? Object.keys(choice).slice(0, 6) : [];
+  const parts = [];
+  if (topKeys.length) parts.push('字段: ' + topKeys.join(','));
+  if (choiceKeys.length) parts.push('choice: ' + choiceKeys.join(','));
+  return parts.join('；');
 }
 
 async function generateDirectorText(quietPrompt, sceneCount = 1) {
@@ -1465,13 +1499,19 @@ async function generateDirectorText(quietPrompt, sceneCount = 1) {
     secret_id: secretId
   }, {}, false);
 
-  const content = extractSecondaryApiText(response);
-  if (!content) {
+  const extracted = extractSecondaryApiText(response);
+  if (!extracted.text) {
     const finishReason = String(response?.choices?.[0]?.finish_reason || response?.finish_reason || '').trim();
-    const detail = finishReason ? '（finish_reason: ' + finishReason + '）' : '';
-    throw new Error('TAG 副 API 返回了空内容' + detail);
+    const details = [];
+    if (finishReason) details.push('finish_reason: ' + finishReason);
+    const shape = describeSecondaryApiResponse(response);
+    if (shape) details.push(shape);
+    throw new Error('TAG 副 API 返回了空内容' + (details.length ? '（' + details.join('；') + '）' : ''));
   }
-  return content;
+  if (/reasoning|thinking/.test(extracted.source)) {
+    console.warn('[Isolde.nai] secondary TAG API used reasoning fallback:', extracted.source);
+  }
+  return extracted.text;
 }
 
 async function planScenes(messageId, force, maxScenes = 1, onAccepted = null) {
