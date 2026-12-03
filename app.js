@@ -2549,6 +2549,32 @@ async function deleteCurrentWorkbenchResult(){
 function isIOSLike(){
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
 }
+function isAndroidLike(){
+  return /Android/i.test(navigator.userAgent);
+}
+function prefersNativeFileShare(){
+  if(isIOSLike()||isAndroidLike())return true;
+  if(navigator.userAgentData?.mobile)return true;
+  try{
+    return navigator.maxTouchPoints>1 && window.matchMedia?.('(pointer: coarse)')?.matches===true;
+  }catch{
+    return false;
+  }
+}
+async function tryNativeFileShare(blob,name){
+  if(!prefersNativeFileShare()||!navigator.share||typeof File==='undefined')return 'unsupported';
+  try{
+    const file=new File([blob],name,{type:blob.type||'application/octet-stream'});
+    const shareData={files:[file]};
+    if(navigator.canShare&&!navigator.canShare(shareData))return 'unsupported';
+    await navigator.share(shareData);
+    return 'shared';
+  }catch(e){
+    if(e?.name==='AbortError')return 'cancelled';
+    console.warn('系统文件分享失败，回退浏览器下载',e);
+    return 'failed';
+  }
+}
 function pngChunkType(bytes,offset){
   return String.fromCharCode(bytes[offset+4],bytes[offset+5],bytes[offset+6],bytes[offset+7]);
 }
@@ -2624,23 +2650,24 @@ async function saveImageBlob(blob,name){
 function fallbackDownload(blob,name){
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
-  a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  a.href=url;
+  a.download=name;
+  a.target='_blank';
+  a.rel='noopener';
+  a.style.position='fixed';
+  a.style.left='-10000px';
+  a.style.top='0';
+  a.style.width='1px';
+  a.style.height='1px';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),300000);
 }
 async function saveBlob(blob,name){
-  if(isIOSLike() && navigator.share && typeof File!=='undefined'){
-    try{
-      const file=new File([blob],name,{type:blob.type||'image/png'});
-      const shareData={files:[file]};
-      if(!navigator.canShare || navigator.canShare(shareData)){
-        await navigator.share(shareData);
-        return true;
-      }
-    }catch(e){
-      if(e?.name==='AbortError') return false;
-      console.warn('iOS 文件分享失败，回退普通下载',e);
-    }
-  }
+  const shareResult=await tryNativeFileShare(blob,name);
+  if(shareResult==='shared')return true;
+  if(shareResult==='cancelled')return false;
   fallbackDownload(blob,name);
   return true;
 }
