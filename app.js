@@ -2741,7 +2741,7 @@ async function addCustomWatermark(source){
 async function saveWatermarkedBlob(blob,name){
   const watermarked=await addCustomWatermark(blob);
   const output=await encodeHighQualityJpeg(watermarked,.98);
-  await saveBlob(output,withExtension(name,'jpg'));
+  return saveBlob(output,withExtension(name,'jpg'));
 }
 async function testConnection(){
   els.settingsStatus.className='settings-status'; els.settingsStatus.textContent='测试中…';
@@ -4623,7 +4623,10 @@ els.deleteResultBtn?.addEventListener('click',()=>{
 els.saveLink?.addEventListener('click',async()=>{
   if(!currentResultBlob){showToast('还没有可保存的图片');return;}
   const name=els.saveLink.dataset.filename || (currentSeed ? `nai-${currentSeed}.png` : `nai-${Date.now()}.png`);
-  try{await saveImageBlob(currentResultBlob,name);}
+  try{
+    const saved=await saveImageBlob(currentResultBlob,name);
+    if(saved!==false)showToast('图片已保存');
+  }
   catch(e){console.error(e);showToast(e?.message||'原图保存失败');}
 });
 els.saveWatermarkedBtn?.addEventListener('click',async()=>{
@@ -4632,7 +4635,10 @@ els.saveWatermarkedBtn?.addEventListener('click',async()=>{
   const old=els.saveWatermarkedBtn.textContent;
   els.saveWatermarkedBtn.disabled=true;
   els.saveWatermarkedBtn.textContent='加水印中…';
-  try{await saveWatermarkedBlob(currentResultBlob,currentSeed?`nai-${currentSeed}-watermarked.png`:`nai-${Date.now()}-watermarked.png`);}
+  try{
+    const saved=await saveWatermarkedBlob(currentResultBlob,currentSeed?`nai-${currentSeed}-watermarked.png`:`nai-${Date.now()}-watermarked.png`);
+    if(saved!==false)showToast('水印版已保存');
+  }
   catch(e){showToast(e?.message||'水印版生成失败');}
   finally{els.saveWatermarkedBtn.disabled=false;els.saveWatermarkedBtn.textContent=old;}
 });
