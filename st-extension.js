@@ -6,13 +6,14 @@ import {
   saveSettingsDebounced,
 } from '../../../../script.js';
 import { extension_settings } from '../../../extensions.js';
+import { ConnectionManagerRequestService } from '../../shared.js';
 import { getContext } from '../../../st-context.js';
 import { download, saveBase64AsFile } from '../../../utils.js';
 import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.9.96';
+const EXTENSION_ASSET_VERSION = '0.9.97';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -312,7 +313,7 @@ function installOrbDragging() {
 
   applyOrbPosition();
 }
-const DEFAULTS = { enabled: true, orbVisible: true, mode: 'smart', interval: 3, count: 2, contextMessages: 12, cycleSlotsUsed: 0, smartSize: 'normal', fixedSize: '832x1216' };
+const DEFAULTS = { enabled: true, orbVisible: true, mode: 'smart', interval: 3, count: 2, contextMessages: 12, cycleSlotsUsed: 0, smartSize: 'normal', fixedSize: '832x1216', tagUseSecondaryApi: false, tagSecondaryProfileId: '' };
 
 let roundCounter = 0;
 let running = false;
@@ -410,6 +411,8 @@ function settings() {
   if (!/^\d+x\d+$/.test(String(value.fixedSize || ''))) value.fixedSize = DEFAULTS.fixedSize;
   value.enabled = Boolean(value.enabled);
   value.orbVisible = value.orbVisible !== false;
+  value.tagUseSecondaryApi = Boolean(value.tagUseSecondaryApi);
+  value.tagSecondaryProfileId = String(value.tagSecondaryProfileId || '');
   return value;
 }
 
@@ -446,6 +449,11 @@ function toast(message, type = 'info') {
   if (api) api.call(toaster, message, 'Isolde.nai');
 }
 
+function connectionProfiles() {
+  const manager = extension_settings.connectionManager;
+  return Array.isArray(manager?.profiles) ? manager.profiles.filter((profile) => profile && profile.id) : [];
+}
+
 function renderControls() {
   if (!popover) return;
   const s = settings();
@@ -454,7 +462,26 @@ function renderControls() {
   const interval = popover.querySelector('[data-isolde-interval]');
   const count = popover.querySelector('[data-isolde-count]');
   const size = popover.querySelector('[data-isolde-size]');
+  const tagSecondary = popover.querySelector('[data-isolde-tag-secondary]');
+  const tagProfile = popover.querySelector('[data-isolde-tag-profile]');
   if (enabled) enabled.checked = s.enabled;
+  if (tagSecondary) tagSecondary.checked = s.tagUseSecondaryApi;
+  if (tagProfile) {
+    const profiles = connectionProfiles();
+    const currentProfileId = String(extension_settings.connectionManager?.selectedProfile || '');
+    tagProfile.innerHTML = [
+      '<option value="">选择副 API</option>',
+      ...profiles.map((profile) => {
+        const name = String(profile.name || profile.model || profile.id);
+        const current = String(profile.id) === currentProfileId ? ' · 当前连接' : '';
+        return '<option value="' + String(profile.id).replace(/"/g, '&quot;') + '">' + (name + current).replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</option>';
+      }),
+    ].join('');
+    tagProfile.value = profiles.some((profile) => String(profile.id) === s.tagSecondaryProfileId)
+      ? s.tagSecondaryProfileId
+      : '';
+    tagProfile.disabled = !s.tagUseSecondaryApi;
+  }
   if (mode) mode.value = s.mode;
   if (interval) interval.value = String(s.interval);
   if (count) count.value = String(s.count);
@@ -513,7 +540,9 @@ function createUi() {
       '</div>',
     '</div>',
     '<div class="isolde-toggle"><span>启用酒馆配图</span><input data-isolde-enabled type="checkbox" aria-label="启用酒馆配图"></div>',
+    '<div class="isolde-toggle"><span>TAG 使用副 API</span><input data-isolde-tag-secondary type="checkbox" aria-label="TAG 使用副 API"></div>',
     '<div class="isolde-grid">',
+      '<label style="grid-column:1 / -1">副 API<select data-isolde-tag-profile aria-label="TAG 副 API"><option value="">选择副 API</option></select></label>',
       '<label>模式<select data-isolde-mode><option value="smart">智能判断</option><option value="fixed">固定触发</option></select></label>',
       '<label>张数 · 必达<input data-isolde-count type="number" inputmode="numeric" min="1" max="12" step="1"></label>',
       '<label style="grid-column:1 / -1">画幅<select data-isolde-size aria-label="画幅"></select></label>',
@@ -553,6 +582,27 @@ function createUi() {
     settings().enabled = Boolean(event.target.checked);
     save();
   });
+  const tagSecondaryControl = popover.querySelector('[data-isolde-tag-secondary]');
+  if (tagSecondaryControl) tagSecondaryControl.addEventListener('change', (event) => {
+    const s = settings();
+    const enabled = Boolean(event.target.checked);
+    if (enabled && !connectionProfiles().length) {
+      event.target.checked = false;
+      s.tagUseSecondaryApi = false;
+      toast('先在酒馆的 API 连接配置里保存一个副连接。', 'warning');
+      save();
+      return;
+    }
+    s.tagUseSecondaryApi = enabled;
+    save();
+  });
+
+  const tagProfileControl = popover.querySelector('[data-isolde-tag-profile]');
+  if (tagProfileControl) tagProfileControl.addEventListener('change', (event) => {
+    settings().tagSecondaryProfileId = String(event.target.value || '');
+    save();
+  });
+
 
   const modeControl = popover.querySelector('[data-isolde-mode]');
   if (modeControl) modeControl.addEventListener('change', (event) => {
@@ -1183,6 +1233,38 @@ function repairDirectorPrompt(messageId, count, anchorEntries, acceptedRefs, rej
   ].join('\n');
 }
 
+async function generateDirectorText(quietPrompt, sceneCount = 1) {
+  const s = settings();
+  if (!s.tagUseSecondaryApi) {
+    return await generateQuietPrompt({ quietPrompt });
+  }
+
+  const profileId = String(s.tagSecondaryProfileId || '').trim();
+  if (!profileId) {
+    throw new Error('已启用 TAG 副 API，但还没有选择连接配置');
+  }
+  const profile = connectionProfiles().find((item) => String(item.id) === profileId);
+  if (!profile) {
+    throw new Error('TAG 副 API 连接配置不存在，请重新选择');
+  }
+
+  const maxTokens = Math.min(8192, Math.max(1600, 1000 + Math.max(1, Number(sceneCount) || 1) * 700));
+  const response = await ConnectionManagerRequestService.sendRequest(
+    profileId,
+    [{ role: 'user', content: quietPrompt }],
+    maxTokens,
+    {
+      stream: false,
+      extractData: true,
+      includePreset: false,
+      includeInstruct: true,
+    },
+  );
+  const content = String(response?.content || '').trim();
+  if (!content) throw new Error('TAG 副 API 返回了空内容');
+  return content;
+}
+
 async function planScenes(messageId, force, maxScenes = 1, onAccepted = null) {
   setState('judging', force ? '正在补齐本周期配额…' : '正在判断这一幕…');
   let anchorEntries = [];
@@ -1204,7 +1286,7 @@ async function planScenes(messageId, force, maxScenes = 1, onAccepted = null) {
 
   const ask = async (count, mustFill) => {
     const quietPrompt = directorPrompt(messageId, mustFill, anchorEntries, sourceContext, count);
-    const raw = await generateQuietPrompt({ quietPrompt });
+    const raw = await generateDirectorText(quietPrompt, count);
     return parseDirectorReply(raw, count, mustFill, paragraphCount);
   };
 
@@ -1218,7 +1300,7 @@ async function planScenes(messageId, force, maxScenes = 1, onAccepted = null) {
       paragraphCount,
       extraInstruction,
     );
-    const raw = await generateQuietPrompt({ quietPrompt });
+    const raw = await generateDirectorText(quietPrompt, count);
     return parseDirectorReply(raw, count, true, paragraphCount);
   };
 
