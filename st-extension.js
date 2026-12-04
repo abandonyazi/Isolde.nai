@@ -2214,6 +2214,34 @@ async function generatePendingScene(messageId, pendingId, ...buttons) {
   }
 }
 
+function beginTemporaryRerollPreview(buttons,blob){
+  if(!(blob instanceof Blob))return null;
+  const button=(Array.isArray(buttons)?buttons:[]).find(Boolean);
+  const container=button?.closest?.('.isolde-slot-image-wrap,.isolde-inline-image,.mes_img_container');
+  const image=container?.querySelector?.('img');
+  if(!image)return null;
+  const link=image.closest?.('a');
+  const previousSrc=image.getAttribute('src')||image.src||'';
+  const previousHref=link?.getAttribute?.('href')||'';
+  const objectUrl=URL.createObjectURL(blob);
+  image.src=objectUrl;
+  if(link)link.href=objectUrl;
+  let finished=false;
+  const release=()=>{
+    if(finished)return;
+    finished=true;
+    URL.revokeObjectURL(objectUrl);
+  };
+  return {
+    commit(){ release(); },
+    rollback(){
+      if(previousSrc)image.src=previousSrc;
+      if(link&&previousHref)link.href=previousHref;
+      release();
+    }
+  };
+}
+
 async function rerollPendingScene(messageId, pendingId, keepSeed, ...buttons) {
   if (running) {
     toast('上一张还在生成。', 'warning');
@@ -2233,6 +2261,7 @@ async function rerollPendingScene(messageId, pendingId, keepSeed, ...buttons) {
   buttons.forEach((button) => { if (button) button.disabled = true; });
   setState('generating', keepSeed ? '正在同 seed 重绘…' : '正在重 Roll…');
 
+  let temporaryPreview=null;
   try {
     const seeds = keepSeed && currentImage.isolde_seed ? [String(currentImage.isolde_seed)] : [];
     const response = await bridgeRequest('generate', {
@@ -2251,16 +2280,23 @@ async function rerollPendingScene(messageId, pendingId, keepSeed, ...buttons) {
     const result = response && Array.isArray(response.results) ? response.results[0] : null;
     if (!result || !(result.blob instanceof Blob)) throw new Error('重绘没有返回图片');
 
+    temporaryPreview=beginTemporaryRerollPreview(buttons,result.blob);
+    setState('generating','图片已返回 · 正在保存到酒馆…');
+
     const base64 = await blobToBase64(result.blob);
     const imagePath = await saveBase64AsFile(base64, 'Isolde.nai', 'isolde_reroll_' + Date.now(), 'png');
     if (!Array.isArray(item.history)) item.history = [];
     item.history.push({ ...currentImage });
     item.image = sceneImageRecord(result, imagePath, item);
     await persistSceneSlot(messageId, message);
+    temporaryPreview?.commit();
+    temporaryPreview=null;
 
     setState('success', keepSeed ? '同 seed 已在原框替换' : '重 Roll 已在原框替换');
     setTimeout(() => setState('idle', '待机'), 1600);
   } catch (error) {
+    temporaryPreview?.rollback();
+    temporaryPreview=null;
     console.error('[Isolde.nai] scene slot reroll failed', error);
     setState('error', (error && error.message) || '重绘失败');
     toast((error && error.message) || '重绘失败', 'error');
@@ -2995,6 +3031,7 @@ async function rerollMedia(messageId, mediaIndex, keepSeed, ...buttons) {
   buttons.forEach((button) => { if (button) button.disabled = true; });
   setState('generating', keepSeed ? '正在同 seed 重绘…' : '正在重 Roll…');
 
+  let temporaryPreview=null;
   try {
     const seeds = keepSeed && media.isolde_seed ? [String(media.isolde_seed)] : [];
     const response = await bridgeRequest('generate', {
@@ -3010,6 +3047,9 @@ async function rerollMedia(messageId, mediaIndex, keepSeed, ...buttons) {
     });
     const result = response && Array.isArray(response.results) ? response.results[0] : null;
     if (!result || !(result.blob instanceof Blob)) throw new Error('重绘没有返回图片');
+
+    temporaryPreview=beginTemporaryRerollPreview(buttons,result.blob);
+    setState('generating','图片已返回 · 正在保存到酒馆…');
 
     const base64 = await blobToBase64(result.blob);
     const fileName = 'isolde_reroll_' + Date.now();
@@ -3047,10 +3087,14 @@ async function rerollMedia(messageId, mediaIndex, keepSeed, ...buttons) {
       queueDecorate(messageId);
     }
     if (context.saveChat) await context.saveChat();
+    temporaryPreview?.commit();
+    temporaryPreview=null;
 
     setState('success', keepSeed ? '同 seed 已替换当前图' : '重 Roll 已替换当前图');
     setTimeout(() => setState('idle', '待机'), 1800);
   } catch (error) {
+    temporaryPreview?.rollback();
+    temporaryPreview=null;
     console.error('[Isolde.nai] reroll failed', error);
     setState('error', (error && error.message) || '重绘失败');
     toast((error && error.message) || '重绘失败', 'error');
