@@ -368,6 +368,13 @@ function naiFeatureBase(raw) {
     .replace(/\/+$/,'');
   return base;
 }
+const OFFICIAL_NAI_MODELS = [
+  'nai-diffusion-5-full',
+  'nai-diffusion-5-full-medium',
+  'nai-diffusion-5-curated',
+  'nai-diffusion-4-5-full',
+  'nai-diffusion-4-5-curated',
+];
 function modelIdFromEntry(item) {
   if (typeof item === 'string' || typeof item === 'number') return String(item).trim();
   if (!item || typeof item !== 'object') return '';
@@ -425,8 +432,19 @@ async function refreshModels({notify=false}={}) {
     return [];
   }
   const key = els.apiKey.value.trim() || loadSavedToken();
+  if (isOfficialBase(endpoint)) {
+    renderModelOptions(OFFICIAL_NAI_MODELS);
+    const current=String(els.model.value||'').trim();
+    if (!current) els.model.value=OFFICIAL_NAI_MODELS[0];
+    if (!String(els.presetModel.value||'').trim()) els.presetModel.value=els.model.value||OFFICIAL_NAI_MODELS[0];
+    if (els.modelStatus) els.modelStatus.textContent='NovelAI 官网 · 使用内置官方模型列表';
+    updateReferenceModelHint();
+    updateGuidanceRescaleUi();
+    if (notify) showToast('已载入 NovelAI 官方模型');
+    return OFFICIAL_NAI_MODELS;
+  }
   renderModelOptions([]);
-  if (els.modelStatus) els.modelStatus.textContent = '正在从当前接口读取模型…';
+  if (els.modelStatus) els.modelStatus.textContent = '正在从当前中转接口读取模型…';
   const failures = [];
   for (const url of modelListEndpoints(endpoint)) {
     try {
@@ -464,8 +482,8 @@ async function refreshModels({notify=false}={}) {
   }
   if (serial !== modelFetchSerial) return [];
   renderModelOptions([]);
-  if (els.modelStatus) els.modelStatus.textContent = '当前接口没有返回可读取的模型列表，可直接手动填写 model id';
-  if (notify) showToast('没有拉到模型列表，可以直接手动填写 model id');
+  if (els.modelStatus) els.modelStatus.textContent = '当前中转没有返回可读取的模型列表，可直接手动填写 model id';
+  if (notify) showToast('中转没有拉到模型列表，可以直接手动填写 model id');
   if (failures.length) console.warn('[Isolde.nai] model list unavailable', failures);
   return [];
 }
