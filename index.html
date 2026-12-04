@@ -180,14 +180,13 @@
         <div class="grid two">
           <label class="field">
             <span>模型</span>
-            <div class="model-picker">
-              <div class="model-picker-row">
-                <input id="model" readonly autocomplete="off" aria-haspopup="listbox" aria-expanded="false" aria-controls="modelMenu" placeholder="点这里选择模型" />
-                <button id="modelEditBtn" type="button" class="model-edit-btn" aria-label="手动填写 model id" title="手动填写 model id">✎</button>
-              </div>
-              <div id="modelMenu" class="model-menu hidden" role="listbox"></div>
-            </div>
-            <small id="modelStatus" class="subtle compact-note">点模型栏读取并选择；铅笔可手动填写 model id。</small>
+            <select id="model">
+              <option value="nai-diffusion-5-full">NAI 5.0 Full</option>
+              <option value="nai-diffusion-5-full-medium">NAI 5.0 Full Medium</option>
+              <option value="nai-diffusion-5-curated">NAI 5.0 Curated</option>
+              <option value="nai-diffusion-4-5-full">NAI 4.5 Full</option>
+              <option value="nai-diffusion-4-5-curated">NAI 4.5 Curated</option>
+            </select>
           </label>
           <label class="field">
             <span>采样器</span>
@@ -671,13 +670,13 @@
           <div class="grid two">
             <label class="field">
               <span>模型</span>
-              <div class="model-picker">
-                <div class="model-picker-row">
-                  <input id="presetModel" readonly autocomplete="off" aria-haspopup="listbox" aria-expanded="false" aria-controls="presetModelMenu" placeholder="点这里选择模型" />
-                  <button id="presetModelEditBtn" type="button" class="model-edit-btn" aria-label="手动填写 model id" title="手动填写 model id">✎</button>
-                </div>
-                <div id="presetModelMenu" class="model-menu hidden" role="listbox"></div>
-              </div>
+              <select id="presetModel">
+                <option value="nai-diffusion-5-full">NAI 5.0 Full</option>
+                <option value="nai-diffusion-5-full-medium">NAI 5.0 Full Medium</option>
+                <option value="nai-diffusion-5-curated">NAI 5.0 Curated</option>
+                <option value="nai-diffusion-4-5-full">NAI 4.5 Full</option>
+                <option value="nai-diffusion-4-5-curated">NAI 4.5 Curated</option>
+              </select>
             </label>
             <label class="field">
               <span>采样器</span>
