@@ -46,7 +46,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg?v=16" />
   <link rel="apple-touch-icon" href="./icon.svg?v=16" />
-  <link rel="stylesheet" href="./app.css?v=72" />
+  <link rel="stylesheet" href="./app.css?v=73" />
   <title>Isolde NAI</title>
 </head>
 <body>
@@ -400,6 +400,13 @@
         </div>
       </div>
       <div class="gallery-toolbar">
+        <div class="gallery-browse-field">
+          <span>浏览方式</span>
+          <div class="gallery-browse-toggle" role="group" aria-label="图库浏览方式">
+            <button id="galleryPagedModeBtn" class="gallery-browse-btn active" type="button" aria-pressed="true">分页</button>
+            <button id="galleryContinuousModeBtn" class="gallery-browse-btn" type="button" aria-pressed="false">连续</button>
+          </div>
+        </div>
         <label class="gallery-filter-field">
           <span>按预设查看</span>
           <select id="galleryPresetFilter">
@@ -890,6 +897,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=115"></script>
+  <script type="module" src="./app.js?v=116"></script>
 </body>
 </html>
