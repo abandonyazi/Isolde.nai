@@ -71,56 +71,6 @@ small { display:block; margin-top:6px; color:var(--muted); line-height:1.45; }
 .switch-row { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:13px; padding-top:18px; }
 .switch-row input { width:20px; height:20px; min-height:0; padding:0; }
 .password-row { display:grid; grid-template-columns:1fr auto; gap:8px; }
-.model-picker { position:relative; }
-.model-picker-row { display:grid; grid-template-columns:minmax(0,1fr) 38px; gap:8px; align-items:center; }
-.model-edit-btn {
-  width:38px;
-  height:38px;
-  min-height:38px;
-  padding:0;
-  border:1px solid var(--line);
-  border-radius:12px;
-  background:var(--card);
-  color:var(--accent-strong);
-  font-size:19px;
-  line-height:1;
-}
-.model-edit-btn:active { transform:scale(.96); }
-.model-picker input[readonly] { cursor:pointer; }
-.model-menu {
-  margin-top:8px;
-  max-height:280px;
-  overflow:auto;
-  border:1px solid var(--line);
-  border-radius:14px;
-  background:rgba(255,255,255,.98);
-  box-shadow:0 14px 34px rgba(39,61,82,.14);
-  padding:6px;
-  overscroll-behavior:contain;
-  -webkit-overflow-scrolling:touch;
-}
-.model-menu-option {
-  width:100%;
-  min-height:42px;
-  padding:9px 11px;
-  border:0;
-  border-radius:10px;
-  background:transparent;
-  color:var(--text);
-  text-align:left;
-  font-size:14px;
-  line-height:1.35;
-  overflow-wrap:anywhere;
-}
-.model-menu-option + .model-menu-option { margin-top:2px; }
-.model-menu-option:active,.model-menu-option.selected { background:var(--accent-soft); color:var(--accent-strong); }
-.model-menu-empty { padding:10px 11px; color:var(--muted); font-size:13px; line-height:1.45; }
-@media(max-width:560px){
-  .model-picker-row { grid-template-columns:minmax(0,1fr) 36px; gap:6px; }
-  .model-edit-btn { width:36px; height:36px; min-height:36px; }
-  .model-menu { max-height:250px; }
-}
-
 .text-btn,.chip,.icon-btn,.primary-btn,.secondary-btn,.generate-btn { border:0; }
 .text-btn { background:transparent; color:var(--accent-strong); padding:7px; font-size:13px; }
 .text-btn.compact { padding:0; }
