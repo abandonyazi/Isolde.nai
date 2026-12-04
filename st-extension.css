@@ -26,6 +26,9 @@
 #isolde-nai-popover .isolde-setting-card strong{font-size:13px}
 #isolde-nai-popover .isolde-setting-card-main span{font-size:10px;opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #isolde-nai-popover .isolde-card-fields{margin-top:11px}
+#isolde-nai-popover .isolde-quick-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:11px;padding-top:10px;border-top:1px solid rgba(143,171,195,.18)}
+#isolde-nai-popover .isolde-quick-selects label{min-width:0}
+#isolde-nai-popover .isolde-quick-selects select{min-width:0}
 #isolde-nai-popover .isolde-inline-field{display:flex;gap:8px;align-items:center}
 #isolde-nai-popover .isolde-inline-field input{flex:1;min-width:0}
 #isolde-nai-popover .isolde-inline-field .isolde-btn{flex:0 0 auto;padding:0 12px}
