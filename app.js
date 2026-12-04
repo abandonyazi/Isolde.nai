@@ -610,7 +610,7 @@ function loadState() {
   else setConnectionState('', 'NAI 官网 · 等待 Token');
 }
 function updateWatermarkModeUi(){
-  const isLogo=(els.watermarkMode?.value||settings.watermarkMode||'auto')==='logo';
+  const isLogo=(els.watermarkMode?.value||'auto')==='logo';
   els.watermarkLogoOptions?.classList.toggle('hidden',!isLogo);
 }
 
@@ -788,7 +788,7 @@ function watermarkCanvasPointerEnd(event){
 }
 
 function saveSettings() {
-  const { apiKey: _legacyApiKey, watermarkPosition: _legacyWatermarkPosition, watermarkScale: _legacyWatermarkScale, ...safeSettings } = settings;
+  const { apiKey: _legacyApiKey, watermarkPosition: _legacyWatermarkPosition, watermarkScale: _legacyWatermarkScale, watermarkMode: _legacyWatermarkMode, ...safeSettings } = settings;
   settings = {
     ...safeSettings,
     apiFormat: 'nai',
