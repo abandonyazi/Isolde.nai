@@ -732,9 +732,9 @@ function watermarkPointerDistance(){
   return Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
 }
 function setWatermarkScaleDraft(value){
-  watermarkScaleDraft=clampNumber(value,8,80,24);
-  if(els.watermarkScale)els.watermarkScale.value=String(Math.round(watermarkScaleDraft));
-  if(els.watermarkScaleValue)els.watermarkScaleValue.textContent=Math.round(watermarkScaleDraft)+'%';
+  if(!watermarkScaleDraft)watermarkScaleDraft=cloneWatermarkLogoScales(settings.watermarkLogoScales,settings.watermarkScale);
+  watermarkScaleDraft[watermarkPositionShape]=clampNumber(value,8,80,24);
+  syncWatermarkScaleControl();
   layoutWatermarkPositionLogo();
 }
 function watermarkCanvasPointerDown(event){
@@ -753,7 +753,7 @@ function watermarkCanvasPointerDown(event){
     watermarkDragActive=false;
     watermarkDragPointerId=null;
     watermarkPinchStartDistance=watermarkPointerDistance();
-    watermarkPinchStartScale=clampNumber(watermarkScaleDraft ?? settings.watermarkScale,8,80,24);
+    watermarkPinchStartScale=currentWatermarkDraftScale();
   }
   event.preventDefault();
 }
@@ -783,12 +783,12 @@ function watermarkCanvasPointerEnd(event){
     watermarkPinchStartDistance=0;
   }else{
     watermarkPinchStartDistance=watermarkPointerDistance();
-    watermarkPinchStartScale=clampNumber(watermarkScaleDraft ?? settings.watermarkScale,8,80,24);
+    watermarkPinchStartScale=currentWatermarkDraftScale();
   }
 }
 
 function saveSettings() {
-  const { apiKey: _legacyApiKey, watermarkPosition: _legacyWatermarkPosition, ...safeSettings } = settings;
+  const { apiKey: _legacyApiKey, watermarkPosition: _legacyWatermarkPosition, watermarkScale: _legacyWatermarkScale, ...safeSettings } = settings;
   settings = {
     ...safeSettings,
     apiFormat: 'nai',
@@ -804,7 +804,7 @@ function saveSettings() {
     watermarkOpacity: Number(els.watermarkOpacity.value),
     watermarkMode: els.watermarkMode?.value || 'auto',
     watermarkLogoPositions: normalizeWatermarkLogoPositions(settings.watermarkLogoPositions),
-    watermarkScale: Number(els.watermarkScale?.value || 24),
+    watermarkLogoScales: normalizeWatermarkLogoScales(settings.watermarkLogoScales),
     watermarkAssetKey: String(settings.watermarkAssetKey || ''),
     keepNaiMetadata: els.keepNaiMetadata?.checked === true,
     referenceEnabled: els.referenceEnabled.checked,
@@ -2975,14 +2975,15 @@ function watermarkShapeForDimensions(width,height){
   return 'square';
 }
 function watermarkLogoRect(canvas,mark){
-  const scale=clampNumber(settings.watermarkScale,8,80,24)/100;
+  const shape=watermarkShapeForDimensions(canvas.width,canvas.height);
+  const scales=normalizeWatermarkLogoScales(settings.watermarkLogoScales,settings.watermarkScale);
+  const scale=scales[shape]/100;
   const maxWidth=canvas.width*scale;
   const maxHeight=canvas.height*scale;
   const factor=Math.min(maxWidth/Math.max(1,mark.naturalWidth),maxHeight/Math.max(1,mark.naturalHeight));
   const width=Math.max(1,mark.naturalWidth*factor);
   const height=Math.max(1,mark.naturalHeight*factor);
   const margin=Math.max(8,Math.round(Math.min(canvas.width,canvas.height)*.03));
-  const shape=watermarkShapeForDimensions(canvas.width,canvas.height);
   const positions=normalizeWatermarkLogoPositions(settings.watermarkLogoPositions);
   const point=positions[shape];
   const x=Math.min(canvas.width-width-margin,Math.max(margin,canvas.width*point.x-width/2));
@@ -5325,8 +5326,7 @@ window.addEventListener('resize',()=>{
 els.saveWatermarkPositionBtn?.addEventListener('click',()=>{
   if(!watermarkPositionDraft)return;
   settings.watermarkLogoPositions=cloneWatermarkLogoPositions(watermarkPositionDraft);
-  settings.watermarkScale=clampNumber(watermarkScaleDraft,8,80,24);
-  if(els.watermarkScale)els.watermarkScale.value=String(Math.round(settings.watermarkScale));
+  settings.watermarkLogoScales=cloneWatermarkLogoScales(watermarkScaleDraft,settings.watermarkScale);
   saveSettings();
   els.watermarkPositionDialog?.close();
 });
