@@ -1732,3 +1732,49 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
 @media(max-width:430px){
   .preset-cover-pin{top:7px;left:7px;width:32px;height:32px}
 }
+
+
+/* v73: gallery browse mode + safer bulk deletion */
+.gallery-toolbar{
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:12px;
+}
+.gallery-browse-field{
+  display:grid;
+  gap:6px;
+  min-width:0;
+}
+.gallery-browse-field>span{
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.2;
+}
+.gallery-browse-toggle{
+  display:inline-flex;
+  align-items:center;
+  padding:3px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:var(--card);
+}
+.gallery-browse-btn{
+  min-width:54px;
+  min-height:34px;
+  padding:0 12px;
+  border:0;
+  border-radius:10px;
+  background:transparent;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:650;
+}
+.gallery-browse-btn.active{
+  background:var(--accent-soft);
+  color:var(--accent-strong);
+}
+@media(max-width:430px){
+  .gallery-toolbar{gap:9px}
+  .gallery-browse-btn{min-width:46px;padding:0 9px}
+  .gallery-filter-field{width:min(58vw,220px)}
+}
