@@ -85,6 +85,9 @@ let watermarkPreviewUrl = null;
 let watermarkPositionDraft = null;
 let watermarkPositionShape = 'portrait';
 let watermarkDragActive = false;
+let watermarkDragPointerId = null;
+let watermarkDragOffsetX = 0;
+let watermarkDragOffsetY = 0;
 let currentReferenceAsset = null;
 let currentVibeAsset = null;
 let referencePreviewUrl = null;
@@ -604,6 +607,86 @@ function loadState() {
 function updateWatermarkModeUi(){
   const isLogo=(els.watermarkMode?.value||settings.watermarkMode||'auto')==='logo';
   els.watermarkLogoOptions?.classList.toggle('hidden',!isLogo);
+}
+
+function cloneWatermarkLogoPositions(value,legacy=''){
+  const normalized=normalizeWatermarkLogoPositions(value,legacy);
+  return {
+    portrait:{...normalized.portrait},
+    square:{...normalized.square},
+    landscape:{...normalized.landscape},
+  };
+}
+function layoutWatermarkPositionLogo(){
+  const canvas=els.watermarkPositionCanvas;
+  const logo=els.watermarkPositionLogo;
+  if(!canvas||!logo||!watermarkPositionDraft)return;
+  const point=watermarkPositionDraft[watermarkPositionShape]||{x:.88,y:.88};
+  const rect=canvas.getBoundingClientRect();
+  if(rect.width<=0||rect.height<=0)return;
+  const scale=clampNumber(els.watermarkScale?.value ?? settings.watermarkScale,8,80,24)/100;
+  const naturalWidth=Math.max(1,logo.naturalWidth||1);
+  const naturalHeight=Math.max(1,logo.naturalHeight||1);
+  const factor=Math.min(rect.width*scale/naturalWidth,rect.height*scale/naturalHeight);
+  logo.style.width=Math.max(1,naturalWidth*factor)+'px';
+  logo.style.height=Math.max(1,naturalHeight*factor)+'px';
+  logo.style.left=(point.x*100)+'%';
+  logo.style.top=(point.y*100)+'%';
+}
+function renderWatermarkPositionEditor(){
+  if(!els.watermarkPositionStage||!watermarkPositionDraft)return;
+  els.watermarkPositionStage.dataset.shape=watermarkPositionShape;
+  document.querySelectorAll('[data-watermark-shape]').forEach(button=>{
+    button.classList.toggle('active',button.dataset.watermarkShape===watermarkPositionShape);
+  });
+  requestAnimationFrame(layoutWatermarkPositionLogo);
+}
+function openWatermarkPositionEditor(){
+  if(!currentWatermarkAsset?.blob){
+    showToast('先选择水印');
+    return;
+  }
+  watermarkPositionDraft=cloneWatermarkLogoPositions(settings.watermarkLogoPositions,settings.watermarkPosition);
+  watermarkPositionShape=watermarkShapeForDimensions(Number(els.width?.value)||1,Number(els.height?.value)||1);
+  if(els.watermarkPositionLogo){
+    els.watermarkPositionLogo.src=els.watermarkPreview?.src||watermarkPreviewUrl||'';
+  }
+  renderWatermarkPositionEditor();
+  els.watermarkPositionDialog?.showModal();
+  requestAnimationFrame(layoutWatermarkPositionLogo);
+}
+function moveWatermarkPositionFromPointer(event){
+  const canvas=els.watermarkPositionCanvas;
+  const logo=els.watermarkPositionLogo;
+  if(!canvas||!logo||!watermarkPositionDraft)return;
+  const rect=canvas.getBoundingClientRect();
+  const logoRect=logo.getBoundingClientRect();
+  if(rect.width<=0||rect.height<=0)return;
+  const centerX=event.clientX-watermarkDragOffsetX;
+  const centerY=event.clientY-watermarkDragOffsetY;
+  const halfX=Math.min(.48,logoRect.width/(2*rect.width));
+  const halfY=Math.min(.48,logoRect.height/(2*rect.height));
+  const x=clampNumber((centerX-rect.left)/rect.width,halfX,1-halfX,.5);
+  const y=clampNumber((centerY-rect.top)/rect.height,halfY,1-halfY,.5);
+  watermarkPositionDraft[watermarkPositionShape]={x,y};
+  logo.style.left=(x*100)+'%';
+  logo.style.top=(y*100)+'%';
+}
+function startWatermarkPositionDrag(event){
+  if(!watermarkPositionDraft||!els.watermarkPositionLogo)return;
+  const logoRect=els.watermarkPositionLogo.getBoundingClientRect();
+  watermarkDragActive=true;
+  watermarkDragPointerId=event.pointerId;
+  watermarkDragOffsetX=event.clientX-(logoRect.left+logoRect.width/2);
+  watermarkDragOffsetY=event.clientY-(logoRect.top+logoRect.height/2);
+  els.watermarkPositionLogo.setPointerCapture?.(event.pointerId);
+  event.preventDefault();
+}
+function endWatermarkPositionDrag(event){
+  if(!watermarkDragActive)return;
+  if(watermarkDragPointerId!==null&&event?.pointerId!==undefined&&event.pointerId!==watermarkDragPointerId)return;
+  watermarkDragActive=false;
+  watermarkDragPointerId=null;
 }
 
 function saveSettings() {
@@ -5095,6 +5178,29 @@ els.watermarkScale?.addEventListener('input',()=>{
 });
 els.watermarkScale?.addEventListener('change',saveSettings);
 els.watermarkMode?.addEventListener('change',()=>{updateWatermarkModeUi();saveSettings();});
+els.watermarkPositionBtn?.addEventListener('click',openWatermarkPositionEditor);
+document.querySelectorAll('[data-watermark-shape]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    if(!watermarkPositionDraft)return;
+    watermarkPositionShape=button.dataset.watermarkShape||'portrait';
+    renderWatermarkPositionEditor();
+  });
+});
+els.watermarkPositionLogo?.addEventListener('load',layoutWatermarkPositionLogo);
+els.watermarkPositionLogo?.addEventListener('pointerdown',startWatermarkPositionDrag);
+els.watermarkPositionLogo?.addEventListener('pointermove',event=>{
+  if(!watermarkDragActive||event.pointerId!==watermarkDragPointerId)return;
+  moveWatermarkPositionFromPointer(event);
+});
+els.watermarkPositionLogo?.addEventListener('pointerup',endWatermarkPositionDrag);
+els.watermarkPositionLogo?.addEventListener('pointercancel',endWatermarkPositionDrag);
+els.saveWatermarkPositionBtn?.addEventListener('click',()=>{
+  if(!watermarkPositionDraft)return;
+  settings.watermarkLogoPositions=cloneWatermarkLogoPositions(watermarkPositionDraft);
+  saveSettings();
+  els.watermarkPositionDialog?.close();
+  watermarkPositionDraft=null;
+});
 els.keepNaiMetadata?.addEventListener('change',()=>{
   saveSettings();
   showToast(els.keepNaiMetadata.checked ? '保存图片时将保留 NAI 元数据' : '保存图片时将移除 NAI 元数据');
