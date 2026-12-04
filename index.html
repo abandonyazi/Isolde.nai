@@ -513,14 +513,9 @@
           </label>
           <div id="watermarkLogoOptions" class="watermark-logo-options hidden">
             <div class="field compact-field">
-              <span>位置</span>
+              <span>位置与大小</span>
               <button id="watermarkPositionBtn" class="secondary-btn watermark-position-btn" type="button">拖动设置</button>
             </div>
-            <label class="watermark-opacity">
-              <span>大小</span>
-              <input id="watermarkScale" type="range" min="8" max="80" step="1" value="24" />
-              <strong id="watermarkScaleValue">24%</strong>
-            </label>
           </div>
           <div id="watermarkPreviewWrap" class="watermark-preview hidden">
             <img id="watermarkPreview" alt="当前水印预览" />
@@ -865,6 +860,11 @@
           <img id="watermarkPositionLogo" alt="Logo" draggable="false" />
         </div>
       </div>
+      <label class="watermark-position-scale desktop-only">
+        <span>大小</span>
+        <input id="watermarkScale" type="range" min="8" max="80" step="1" value="24" />
+        <strong id="watermarkScaleValue">24%</strong>
+      </label>
       <div class="settings-actions">
         <button class="secondary-btn" type="button" data-close="watermarkPositionDialog">取消</button>
         <button id="saveWatermarkPositionBtn" class="primary-btn" type="button">保存位置</button>
@@ -890,6 +890,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=202612041035"></script>
+  <script type="module" src="./app.js?v=202612041115"></script>
 </body>
 </html>
