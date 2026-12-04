@@ -476,7 +476,7 @@
             <div class="download-option">
               <div class="download-option-copy">
                 <strong>保留 NAI 元数据</strong>
-                <p>图库始终保存 NAI 原始 PNG；这个开关只控制下载格式。开启后下载原始 PNG 和元数据，关闭后下载高质量 JPEG（98%），不保留 NAI 元数据。</p>
+                <p>开启：原始 PNG + NAI 元数据；关闭：JPEG（98%）。</p>
               </div>
               <label class="toggle-switch" aria-label="保留 NAI 元数据">
                 <input id="keepNaiMetadata" type="checkbox" />
@@ -484,7 +484,7 @@
               </label>
             </div>
             <div class="download-option-divider"></div>
-            <p class="settings-fold-note">可以保存多个水印方案。「智能」会把与原图比例接近、带透明区域的素材当全幅覆盖层；JPG、白底图或小 Logo 会按角标处理，避免把原图整张盖住。水印版输出高质量 JPEG（98%），不保留 NAI 元数据。</p>
+            <p class="settings-fold-note">可保存多个水印方案；「智能」会自动判断合适的叠加方式。</p>
           
           <input id="watermarkFile" class="watermark-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
           <label class="field compact-field">
@@ -497,17 +497,22 @@
             <button id="uploadWatermarkBtn" class="secondary-btn" type="button">新增水印</button>
             <button id="removeWatermarkBtn" class="text-btn danger" type="button" disabled>删除当前水印</button>
           </div>
-          <div class="grid two watermark-layout-grid">
+          <label class="field compact-field">
+            <span>叠加方式</span>
+            <select id="watermarkMode">
+              <option value="auto">智能</option>
+              <option value="overlay">全幅覆盖</option>
+              <option value="logo">角标 Logo</option>
+            </select>
+          </label>
+          <label class="watermark-opacity">
+            <span>透明度</span>
+            <input id="watermarkOpacity" type="range" min="0" max="100" step="1" value="100" />
+            <strong id="watermarkOpacityValue">100%</strong>
+          </label>
+          <div id="watermarkLogoOptions" class="watermark-logo-options hidden">
             <label class="field compact-field">
-              <span>叠加方式</span>
-              <select id="watermarkMode">
-                <option value="auto">智能（推荐）</option>
-                <option value="overlay">全幅覆盖</option>
-                <option value="logo">角标 Logo</option>
-              </select>
-            </label>
-            <label class="field compact-field">
-              <span>Logo 位置</span>
+              <span>位置</span>
               <select id="watermarkPosition">
                 <option value="bottom-right">右下</option>
                 <option value="bottom-left">左下</option>
@@ -516,17 +521,12 @@
                 <option value="center">居中</option>
               </select>
             </label>
+            <label class="watermark-opacity">
+              <span>大小</span>
+              <input id="watermarkScale" type="range" min="8" max="80" step="1" value="24" />
+              <strong id="watermarkScaleValue">24%</strong>
+            </label>
           </div>
-          <label class="watermark-opacity">
-            <span>水印透明度</span>
-            <input id="watermarkOpacity" type="range" min="0" max="100" step="1" value="100" />
-            <strong id="watermarkOpacityValue">100%</strong>
-          </label>
-          <label class="watermark-opacity">
-            <span>Logo 大小</span>
-            <input id="watermarkScale" type="range" min="8" max="80" step="1" value="24" />
-            <strong id="watermarkScaleValue">24%</strong>
-          </label>
           <div id="watermarkPreviewWrap" class="watermark-preview hidden">
             <img id="watermarkPreview" alt="当前水印预览" />
             <span id="watermarkStatus"></span>
@@ -855,6 +855,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=202612040930"></script>
+  <script type="module" src="./app.js?v=202612040945"></script>
 </body>
 </html>
