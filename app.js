@@ -581,7 +581,7 @@ function loadState() {
   els.extraNegative.value = settings.extraNegative || '';
   els.watermarkOpacity.value = String(Number.isFinite(Number(settings.watermarkOpacity)) ? Math.max(0,Math.min(100,Number(settings.watermarkOpacity))) : 100);
   els.watermarkOpacityValue.textContent = `${els.watermarkOpacity.value}%`;
-  if (els.watermarkMode) els.watermarkMode.value = ['auto','overlay','logo'].includes(settings.watermarkMode) ? settings.watermarkMode : 'auto';
+  if (els.watermarkMode) els.watermarkMode.value = 'auto';
   settings.watermarkLogoPositions = normalizeWatermarkLogoPositions(settings.watermarkLogoPositions);
   settings.watermarkLogoScales = normalizeWatermarkLogoScales(settings.watermarkLogoScales,settings.watermarkScale);
   if (els.watermarkScale) els.watermarkScale.value = String(settings.watermarkLogoScales.portrait);
@@ -802,7 +802,6 @@ function saveSettings() {
     scenePrompt: els.scenePrompt.value,
     extraNegative: els.extraNegative.value,
     watermarkOpacity: Number(els.watermarkOpacity.value),
-    watermarkMode: els.watermarkMode?.value || 'auto',
     watermarkLogoPositions: normalizeWatermarkLogoPositions(settings.watermarkLogoPositions),
     watermarkLogoScales: normalizeWatermarkLogoScales(settings.watermarkLogoScales),
     watermarkAssetKey: String(settings.watermarkAssetKey || ''),
@@ -2924,34 +2923,88 @@ function loadCanvasImage(src){
     image.src=src;
   });
 }
-function watermarkTransparencyRatio(image){
-  const max=96;
+function inspectWatermarkPixels(image){
+  const max=128;
   const ratio=Math.min(1,max/Math.max(image.naturalWidth||1,image.naturalHeight||1));
   const width=Math.max(1,Math.round((image.naturalWidth||1)*ratio));
   const height=Math.max(1,Math.round((image.naturalHeight||1)*ratio));
   const canvas=document.createElement('canvas');
   canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  if(!ctx)return 0;
+  if(!ctx)return null;
   ctx.clearRect(0,0,width,height);
   ctx.drawImage(image,0,0,width,height);
   try{
     const data=ctx.getImageData(0,0,width,height).data;
-    let transparent=0;
-    for(let i=3;i<data.length;i+=4)if(data[i]<245)transparent++;
-    return transparent/Math.max(1,data.length/4);
-  }catch{return 0;}
+    let visible=0;
+    let translucent=0;
+    let minX=width,minY=height,maxX=-1,maxY=-1;
+    for(let y=0;y<height;y++){
+      for(let x=0;x<width;x++){
+        const alpha=data[(y*width+x)*4+3];
+        if(alpha<245)translucent++;
+        if(alpha>12){
+          visible++;
+          if(x<minX)minX=x;if(x>maxX)maxX=x;
+          if(y<minY)minY=y;if(y>maxY)maxY=y;
+        }
+      }
+    }
+    const total=Math.max(1,width*height);
+    if(!visible)return {transparentRatio:translucent/total,spanX:0,spanY:0,touchesEdges:0};
+    const spanX=(maxX-minX+1)/width;
+    const spanY=(maxY-minY+1)/height;
+    const edge=.08;
+    let touchesEdges=0;
+    if(minX/width<=edge)touchesEdges++;
+    if((width-1-maxX)/width<=edge)touchesEdges++;
+    if(minY/height<=edge)touchesEdges++;
+    if((height-1-maxY)/height<=edge)touchesEdges++;
+    return {transparentRatio:translucent/total,spanX,spanY,touchesEdges};
+  }catch{return null;}
+}
+function classifyWatermarkAsset(asset,image){
+  const mime=String(asset?.type||asset?.blob?.type||'').toLowerCase();
+  if(mime==='image/jpeg'||mime==='image/jpg')return 'logo';
+  const info=inspectWatermarkPixels(image);
+  if(!info)return 'logo';
+  const spreadsAcrossCanvas=info.spanX>=.78&&info.spanY>=.78&&info.touchesEdges>=3;
+  return spreadsAcrossCanvas?'overlay':'logo';
+}
+async function detectWatermarkAssetMode(asset){
+  if(!asset?.blob)return 'logo';
+  const mime=String(asset.type||asset.blob.type||'').toLowerCase();
+  if(mime==='image/jpeg'||mime==='image/jpg')return 'logo';
+  const url=URL.createObjectURL(asset.blob);
+  try{
+    const image=await loadCanvasImage(url);
+    return classifyWatermarkAsset(asset,image);
+  }catch{
+    return 'logo';
+  }finally{
+    URL.revokeObjectURL(url);
+  }
+}
+async function ensureWatermarkAssetMode(asset){
+  if(!asset?.blob)return asset;
+  const stored=String(asset.watermarkMode||'').trim();
+  if(['auto','overlay','logo'].includes(stored))return asset;
+  const mode=await detectWatermarkAssetMode(asset);
+  const next={...asset,watermarkMode:mode,updatedAt:Date.now()};
+  await putAssetRecord(next);
+  return next;
 }
 function resolveWatermarkMode(asset,sourceImage,markImage){
-  const explicit=els.watermarkMode?.value||settings.watermarkMode||'auto';
+  const explicit=String(asset?.watermarkMode||'auto');
   if(explicit==='overlay'||explicit==='logo')return explicit;
   const mime=String(asset?.type||asset?.blob?.type||'').toLowerCase();
   if(mime==='image/jpeg'||mime==='image/jpg')return 'logo';
-  const alpha=watermarkTransparencyRatio(markImage);
+  const info=inspectWatermarkPixels(markImage);
+  if(info&&info.spanX>=.78&&info.spanY>=.78&&info.touchesEdges>=3)return 'overlay';
   const sourceRatio=(sourceImage.naturalWidth||1)/(sourceImage.naturalHeight||1);
   const markRatio=(markImage.naturalWidth||1)/(markImage.naturalHeight||1);
   const ratioDelta=Math.abs(Math.log(Math.max(.001,sourceRatio)/Math.max(.001,markRatio)));
-  return alpha>.01&&ratioDelta<.28?'overlay':'logo';
+  return info?.transparentRatio>.01&&ratioDelta<.18?'overlay':'logo';
 }
 function normalizeWatermarkPoint(value){
   const source=value&&typeof value==='object'?value:{x:.5,y:.5};
@@ -3144,10 +3197,19 @@ async function getWatermarkAsset(){
 }
 async function saveWatermarkAsset(file){
   const key='watermark:'+uid('wm');
-  await putLocalAsset(key,file,{
+  const draft={
+    key,
+    blob:file,
     name:file.name||'watermark',
     type:file.type||'',
     createdAt:Date.now()
+  };
+  const watermarkMode=await detectWatermarkAssetMode(draft);
+  await putLocalAsset(key,file,{
+    name:draft.name,
+    type:draft.type,
+    watermarkMode,
+    createdAt:draft.createdAt
   });
   settings.watermarkAssetKey=key;
   saveJson(SETTINGS_KEY,settings);
@@ -3171,7 +3233,12 @@ async function refreshWatermarkUi(){
     }
   }
   currentWatermarkAsset=await getWatermarkAsset();
+  if(currentWatermarkAsset?.blob)currentWatermarkAsset=await ensureWatermarkAssetMode(currentWatermarkAsset);
   if(els.watermarkPresetSelect)els.watermarkPresetSelect.value=currentWatermarkAsset?.key||'';
+  if(els.watermarkMode){
+    els.watermarkMode.value=currentWatermarkAsset?.watermarkMode||'auto';
+    updateWatermarkModeUi();
+  }
   if(watermarkPreviewUrl){URL.revokeObjectURL(watermarkPreviewUrl);watermarkPreviewUrl=null;}
   const has=Boolean(currentWatermarkAsset?.blob);
   els.removeWatermarkBtn.disabled=!has;
@@ -5303,7 +5370,13 @@ els.watermarkOpacity?.addEventListener('change',saveSettings);
 els.watermarkScale?.addEventListener('input',()=>{
   setWatermarkScaleDraft(Number(els.watermarkScale.value));
 });
-els.watermarkMode?.addEventListener('change',()=>{updateWatermarkModeUi();saveSettings();});
+els.watermarkMode?.addEventListener('change',async()=>{
+  updateWatermarkModeUi();
+  if(!currentWatermarkAsset?.key)return;
+  const watermarkMode=['auto','overlay','logo'].includes(els.watermarkMode.value)?els.watermarkMode.value:'auto';
+  currentWatermarkAsset={...currentWatermarkAsset,watermarkMode,updatedAt:Date.now()};
+  await putAssetRecord(currentWatermarkAsset);
+});
 els.watermarkPositionBtn?.addEventListener('click',openWatermarkPositionEditor);
 document.querySelectorAll('[data-watermark-shape]').forEach(button=>{
   button.addEventListener('click',()=>{
