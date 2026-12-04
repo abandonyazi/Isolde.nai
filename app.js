@@ -84,10 +84,14 @@ let currentWatermarkAsset = null;
 let watermarkPreviewUrl = null;
 let watermarkPositionDraft = null;
 let watermarkPositionShape = 'portrait';
+let watermarkScaleDraft = null;
 let watermarkDragActive = false;
 let watermarkDragPointerId = null;
 let watermarkDragOffsetX = 0;
 let watermarkDragOffsetY = 0;
+const watermarkPointers = new Map();
+let watermarkPinchStartDistance = 0;
+let watermarkPinchStartScale = 24;
 let currentReferenceAsset = null;
 let currentVibeAsset = null;
 let referencePreviewUrl = null;
@@ -644,7 +648,7 @@ function layoutWatermarkPositionLogo(){
   const point=watermarkPositionDraft[watermarkPositionShape]||{x:.5,y:.5};
   const rect=canvas.getBoundingClientRect();
   if(rect.width<=0||rect.height<=0)return;
-  const scale=clampNumber(els.watermarkScale?.value ?? settings.watermarkScale,8,80,24)/100;
+  const scale=clampNumber(watermarkScaleDraft ?? settings.watermarkScale,8,80,24)/100;
   const naturalWidth=Math.max(1,logo.naturalWidth||1);
   const naturalHeight=Math.max(1,logo.naturalHeight||1);
   const factor=Math.min(rect.width*scale/naturalWidth,rect.height*scale/naturalHeight);
@@ -670,6 +674,9 @@ function openWatermarkPositionEditor(){
     return;
   }
   watermarkPositionDraft=cloneWatermarkLogoPositions(settings.watermarkLogoPositions);
+  watermarkScaleDraft=clampNumber(settings.watermarkScale,8,80,24);
+  if(els.watermarkScale)els.watermarkScale.value=String(Math.round(watermarkScaleDraft));
+  if(els.watermarkScaleValue)els.watermarkScaleValue.textContent=Math.round(watermarkScaleDraft)+'%';
   watermarkPositionShape=watermarkShapeForDimensions(Number(els.width?.value)||1,Number(els.height?.value)||1);
   if(els.watermarkPositionLogo){
     els.watermarkPositionLogo.src=els.watermarkPreview?.src||watermarkPreviewUrl||'';
@@ -698,21 +705,65 @@ function moveWatermarkPositionFromPointer(event){
   logo.style.left=(x*100)+'%';
   logo.style.top=(y*100)+'%';
 }
-function startWatermarkPositionDrag(event){
-  if(!watermarkPositionDraft||!els.watermarkPositionLogo)return;
-  const logoRect=els.watermarkPositionLogo.getBoundingClientRect();
-  watermarkDragActive=true;
-  watermarkDragPointerId=event.pointerId;
-  watermarkDragOffsetX=event.clientX-(logoRect.left+logoRect.width/2);
-  watermarkDragOffsetY=event.clientY-(logoRect.top+logoRect.height/2);
-  els.watermarkPositionLogo.setPointerCapture?.(event.pointerId);
+function watermarkPointerDistance(){
+  const points=[...watermarkPointers.values()];
+  if(points.length<2)return 0;
+  return Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+}
+function setWatermarkScaleDraft(value){
+  watermarkScaleDraft=clampNumber(value,8,80,24);
+  if(els.watermarkScale)els.watermarkScale.value=String(Math.round(watermarkScaleDraft));
+  if(els.watermarkScaleValue)els.watermarkScaleValue.textContent=Math.round(watermarkScaleDraft)+'%';
+  layoutWatermarkPositionLogo();
+}
+function watermarkCanvasPointerDown(event){
+  const canvas=els.watermarkPositionCanvas;
+  const logo=els.watermarkPositionLogo;
+  if(!canvas||!logo||!watermarkPositionDraft)return;
+  watermarkPointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  try{canvas.setPointerCapture?.(event.pointerId);}catch{}
+  if(watermarkPointers.size===1&&event.target===logo){
+    const logoRect=logo.getBoundingClientRect();
+    watermarkDragActive=true;
+    watermarkDragPointerId=event.pointerId;
+    watermarkDragOffsetX=event.clientX-(logoRect.left+logoRect.width/2);
+    watermarkDragOffsetY=event.clientY-(logoRect.top+logoRect.height/2);
+  }else if(watermarkPointers.size>=2){
+    watermarkDragActive=false;
+    watermarkDragPointerId=null;
+    watermarkPinchStartDistance=watermarkPointerDistance();
+    watermarkPinchStartScale=clampNumber(watermarkScaleDraft ?? settings.watermarkScale,8,80,24);
+  }
   event.preventDefault();
 }
-function endWatermarkPositionDrag(event){
-  if(!watermarkDragActive)return;
-  if(watermarkDragPointerId!==null&&event?.pointerId!==undefined&&event.pointerId!==watermarkDragPointerId)return;
-  watermarkDragActive=false;
-  watermarkDragPointerId=null;
+function watermarkCanvasPointerMove(event){
+  if(!watermarkPointers.has(event.pointerId))return;
+  watermarkPointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(watermarkPointers.size>=2){
+    const distance=watermarkPointerDistance();
+    if(watermarkPinchStartDistance>0&&distance>0){
+      setWatermarkScaleDraft(watermarkPinchStartScale*(distance/watermarkPinchStartDistance));
+    }
+    event.preventDefault();
+    return;
+  }
+  if(watermarkDragActive&&event.pointerId===watermarkDragPointerId){
+    moveWatermarkPositionFromPointer(event);
+    event.preventDefault();
+  }
+}
+function watermarkCanvasPointerEnd(event){
+  watermarkPointers.delete(event.pointerId);
+  if(event.pointerId===watermarkDragPointerId){
+    watermarkDragActive=false;
+    watermarkDragPointerId=null;
+  }
+  if(watermarkPointers.size<2){
+    watermarkPinchStartDistance=0;
+  }else{
+    watermarkPinchStartDistance=watermarkPointerDistance();
+    watermarkPinchStartScale=clampNumber(watermarkScaleDraft ?? settings.watermarkScale,8,80,24);
+  }
 }
 
 function saveSettings() {
@@ -2903,7 +2954,7 @@ function watermarkShapeForDimensions(width,height){
   return 'square';
 }
 function watermarkLogoRect(canvas,mark){
-  const scale=clampNumber(els.watermarkScale?.value ?? settings.watermarkScale,8,80,24)/100;
+  const scale=clampNumber(settings.watermarkScale,8,80,24)/100;
   const maxWidth=canvas.width*scale;
   const maxHeight=canvas.height*scale;
   const factor=Math.min(maxWidth/Math.max(1,mark.naturalWidth),maxHeight/Math.max(1,mark.naturalHeight));
@@ -5228,9 +5279,8 @@ els.watermarkOpacity?.addEventListener('input',()=>{
 });
 els.watermarkOpacity?.addEventListener('change',saveSettings);
 els.watermarkScale?.addEventListener('input',()=>{
-  els.watermarkScaleValue.textContent=`${els.watermarkScale.value}%`;
+  setWatermarkScaleDraft(Number(els.watermarkScale.value));
 });
-els.watermarkScale?.addEventListener('change',saveSettings);
 els.watermarkMode?.addEventListener('change',()=>{updateWatermarkModeUi();saveSettings();});
 els.watermarkPositionBtn?.addEventListener('click',openWatermarkPositionEditor);
 document.querySelectorAll('[data-watermark-shape]').forEach(button=>{
@@ -5241,13 +5291,10 @@ document.querySelectorAll('[data-watermark-shape]').forEach(button=>{
   });
 });
 els.watermarkPositionLogo?.addEventListener('load',layoutWatermarkPositionLogo);
-els.watermarkPositionLogo?.addEventListener('pointerdown',startWatermarkPositionDrag);
-els.watermarkPositionLogo?.addEventListener('pointermove',event=>{
-  if(!watermarkDragActive||event.pointerId!==watermarkDragPointerId)return;
-  moveWatermarkPositionFromPointer(event);
-});
-els.watermarkPositionLogo?.addEventListener('pointerup',endWatermarkPositionDrag);
-els.watermarkPositionLogo?.addEventListener('pointercancel',endWatermarkPositionDrag);
+els.watermarkPositionCanvas?.addEventListener('pointerdown',watermarkCanvasPointerDown);
+els.watermarkPositionCanvas?.addEventListener('pointermove',watermarkCanvasPointerMove);
+els.watermarkPositionCanvas?.addEventListener('pointerup',watermarkCanvasPointerEnd);
+els.watermarkPositionCanvas?.addEventListener('pointercancel',watermarkCanvasPointerEnd);
 window.addEventListener('resize',()=>{
   if(els.watermarkPositionDialog?.open){
     layoutWatermarkPositionCanvas();
@@ -5257,9 +5304,18 @@ window.addEventListener('resize',()=>{
 els.saveWatermarkPositionBtn?.addEventListener('click',()=>{
   if(!watermarkPositionDraft)return;
   settings.watermarkLogoPositions=cloneWatermarkLogoPositions(watermarkPositionDraft);
+  settings.watermarkScale=clampNumber(watermarkScaleDraft,8,80,24);
+  if(els.watermarkScale)els.watermarkScale.value=String(Math.round(settings.watermarkScale));
   saveSettings();
   els.watermarkPositionDialog?.close();
+});
+els.watermarkPositionDialog?.addEventListener('close',()=>{
   watermarkPositionDraft=null;
+  watermarkScaleDraft=null;
+  watermarkPointers.clear();
+  watermarkDragActive=false;
+  watermarkDragPointerId=null;
+  watermarkPinchStartDistance=0;
 });
 els.keepNaiMetadata?.addEventListener('change',()=>{
   saveSettings();
