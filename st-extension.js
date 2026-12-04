@@ -113,8 +113,8 @@ function ensureUiShadowRoot() {
 
 function openWorkbenchUi() {
   if (!workbench) return;
+  closeQuickSettingsUi();
   workbench.classList.add('open');
-  if (popover) popover.classList.remove('open');
 }
 
 function closeWorkbenchUi() {
@@ -142,6 +142,7 @@ function positionQuickSettingsUi() {
 function openQuickSettingsUi() {
   if (!popover) return;
   renderControls();
+  void refreshQuickSelections();
   positionQuickSettingsUi();
   popover.classList.add('open');
   popover.style.setProperty('display', 'block', 'important');
@@ -461,6 +462,41 @@ function toast(message, type = 'info') {
   if (api) api.call(toaster, message, 'Isolde.nai');
 }
 
+function quickChoiceOption(value,label) {
+  const escapedValue=String(value||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const escapedLabel=String(label||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return '<option value="'+escapedValue+'">'+escapedLabel+'</option>';
+}
+
+async function refreshQuickSelections() {
+  if (!popover) return;
+  const presetSelect=popover.querySelector('[data-isolde-quick-preset]');
+  const watermarkSelect=popover.querySelector('[data-isolde-quick-watermark]');
+  if(!presetSelect||!watermarkSelect)return;
+  presetSelect.disabled=true;
+  watermarkSelect.disabled=true;
+  try{
+    const data=await bridgeRequest('getQuickSelections',{},60000);
+    const presets=Array.isArray(data?.presets)?data.presets:[];
+    const watermarks=Array.isArray(data?.watermarks)?data.watermarks:[];
+    presetSelect.innerHTML=presets.length
+      ? presets.map(item=>quickChoiceOption(item.id,item.name)).join('')
+      : '<option value="">暂无预设</option>';
+    watermarkSelect.innerHTML=watermarks.length
+      ? watermarks.map(item=>quickChoiceOption(item.key,item.name)).join('')
+      : '<option value="">暂无水印</option>';
+    if(presets.some(item=>String(item.id)===String(data?.presetId||'')))presetSelect.value=String(data.presetId);
+    if(watermarks.some(item=>String(item.key)===String(data?.watermarkKey||'')))watermarkSelect.value=String(data.watermarkKey);
+  }catch(error){
+    console.warn('[Isolde.nai] quick selections unavailable',error);
+    presetSelect.innerHTML='<option value="">读取失败</option>';
+    watermarkSelect.innerHTML='<option value="">读取失败</option>';
+  }finally{
+    presetSelect.disabled=false;
+    watermarkSelect.disabled=false;
+  }
+}
+
 function renderControls() {
   if (!popover) return;
   const s = settings();
@@ -551,6 +587,10 @@ function createUi() {
         '<div><strong>酒馆配图</strong><span>自动为聊天生成配图</span></div>',
         '<input data-isolde-enabled type="checkbox" aria-label="启用酒馆配图">',
       '</div>',
+      '<div class="isolde-quick-selects">',
+        '<label>预设<select data-isolde-quick-preset><option value="">读取中…</option></select></label>',
+        '<label>水印<select data-isolde-quick-watermark><option value="">读取中…</option></select></label>',
+      '</div>',
     '</section>',
 
     '<section class="isolde-setting-card">',
@@ -604,6 +644,40 @@ function createUi() {
 
   uiRoot.append(orb, popover, workbench);
   installOrbDragging();
+
+  const quickPresetControl=popover.querySelector('[data-isolde-quick-preset]');
+  if(quickPresetControl)quickPresetControl.addEventListener('change',async(event)=>{
+    const value=String(event.target.value||'');
+    if(!value)return;
+    quickPresetControl.disabled=true;
+    try{
+      await bridgeRequest('setQuickPreset',{presetId:value},60000);
+      toast('已切换预设。','success');
+    }catch(error){
+      console.error('[Isolde.nai] quick preset switch failed',error);
+      toast(error?.message||'预设切换失败','error');
+      await refreshQuickSelections();
+    }finally{
+      quickPresetControl.disabled=false;
+    }
+  });
+
+  const quickWatermarkControl=popover.querySelector('[data-isolde-quick-watermark]');
+  if(quickWatermarkControl)quickWatermarkControl.addEventListener('change',async(event)=>{
+    const value=String(event.target.value||'');
+    if(!value)return;
+    quickWatermarkControl.disabled=true;
+    try{
+      await bridgeRequest('setQuickWatermark',{watermarkKey:value},60000);
+      toast('已切换水印。','success');
+    }catch(error){
+      console.error('[Isolde.nai] quick watermark switch failed',error);
+      toast(error?.message||'水印切换失败','error');
+      await refreshQuickSelections();
+    }finally{
+      quickWatermarkControl.disabled=false;
+    }
+  });
 
   const enabledControl = popover.querySelector('[data-isolde-enabled]');
   if (enabledControl) enabledControl.addEventListener('change', (event) => {
