@@ -180,13 +180,12 @@
         <div class="grid two">
           <label class="field">
             <span>模型</span>
-            <select id="model">
-              <option value="nai-diffusion-5-full">NAI 5.0 Full</option>
-              <option value="nai-diffusion-5-full-medium">NAI 5.0 Full Medium</option>
-              <option value="nai-diffusion-5-curated">NAI 5.0 Curated</option>
-              <option value="nai-diffusion-4-5-full">NAI 4.5 Full</option>
-              <option value="nai-diffusion-4-5-curated">NAI 4.5 Curated</option>
-            </select>
+            <div class="password-row">
+              <input id="model" list="modelOptions" autocomplete="off" placeholder="从当前接口拉取，或手动输入 model id" />
+              <button id="refreshModelsBtn" type="button" class="chip">刷新</button>
+            </div>
+            <datalist id="modelOptions"></datalist>
+            <small id="modelStatus" class="subtle compact-note">模型列表会跟随当前接口地址读取，也可以直接手动填写。</small>
           </label>
           <label class="field">
             <span>采样器</span>
@@ -670,13 +669,8 @@
           <div class="grid two">
             <label class="field">
               <span>模型</span>
-              <select id="presetModel">
-                <option value="nai-diffusion-5-full">NAI 5.0 Full</option>
-                <option value="nai-diffusion-5-full-medium">NAI 5.0 Full Medium</option>
-                <option value="nai-diffusion-5-curated">NAI 5.0 Curated</option>
-                <option value="nai-diffusion-4-5-full">NAI 4.5 Full</option>
-                <option value="nai-diffusion-4-5-curated">NAI 4.5 Curated</option>
-              </select>
+              <input id="presetModel" list="presetModelOptions" autocomplete="off" placeholder="选择已拉取模型，或手动输入 model id" />
+              <datalist id="presetModelOptions"></datalist>
             </label>
             <label class="field">
               <span>采样器</span>
