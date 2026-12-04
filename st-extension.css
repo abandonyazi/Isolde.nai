@@ -228,6 +228,8 @@
 }
 .isolde-generation-placeholder.is-ready .isolde-media-tools{
   opacity:.96;
+  max-width:calc(100% - 16px);
+  flex-wrap:wrap;
 }
 @media(max-width:600px){
   .isolde-generation-placeholder.is-ready{
