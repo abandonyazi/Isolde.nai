@@ -45,7 +45,7 @@ const els = {
   renameApiPresetDialog: $('renameApiPresetDialog'), renameApiPresetForm: $('renameApiPresetForm'), renameApiPresetInput: $('renameApiPresetInput'), saveApiPresetNameBtn: $('saveApiPresetNameBtn'),
   apiFormat: $('apiFormat'), endpoint: $('endpoint'), apiKey: $('apiKey'), rememberKey: $('rememberKey'), keepNaiMetadata: $('keepNaiMetadata'), toggleKeyBtn: $('toggleKeyBtn'), testBtn: $('testBtn'), saveSettingsBtn: $('saveSettingsBtn'), exportGalleryZipBtn: $('exportGalleryZipBtn'), exportConfigBtn: $('exportConfigBtn'), importConfigBtn: $('importConfigBtn'), importConfigFile: $('importConfigFile'), settingsStatus: $('settingsStatus'),
   deleteConfirmDialog: $('deleteConfirmDialog'), deleteConfirmTitle: $('deleteConfirmTitle'), deleteConfirmText: $('deleteConfirmText'), cancelDeleteBtn: $('cancelDeleteBtn'), confirmDeleteBtn: $('confirmDeleteBtn'),
-  watermarkFile: $('watermarkFile'), uploadWatermarkBtn: $('uploadWatermarkBtn'), removeWatermarkBtn: $('removeWatermarkBtn'), watermarkPresetSelect: $('watermarkPresetSelect'), watermarkMode: $('watermarkMode'), watermarkLogoOptions: $('watermarkLogoOptions'), watermarkPositionBtn: $('watermarkPositionBtn'), watermarkPositionDialog: $('watermarkPositionDialog'), watermarkPositionStage: $('watermarkPositionStage'), watermarkPositionCanvas: $('watermarkPositionCanvas'), watermarkPositionLogo: $('watermarkPositionLogo'), saveWatermarkPositionBtn: $('saveWatermarkPositionBtn'), watermarkScale: $('watermarkScale'), watermarkScaleValue: $('watermarkScaleValue'), watermarkOpacity: $('watermarkOpacity'), watermarkOpacityValue: $('watermarkOpacityValue'), watermarkPreviewWrap: $('watermarkPreviewWrap'), watermarkPreview: $('watermarkPreview'), watermarkStatus: $('watermarkStatus'),
+  watermarkFile: $('watermarkFile'), uploadWatermarkBtn: $('uploadWatermarkBtn'), removeWatermarkBtn: $('removeWatermarkBtn'), watermarkPresetSelect: $('watermarkPresetSelect'), renameWatermarkBtn: $('renameWatermarkBtn'), renameWatermarkDialog: $('renameWatermarkDialog'), renameWatermarkForm: $('renameWatermarkForm'), renameWatermarkInput: $('renameWatermarkInput'), watermarkMode: $('watermarkMode'), watermarkLogoOptions: $('watermarkLogoOptions'), watermarkPositionBtn: $('watermarkPositionBtn'), watermarkPositionDialog: $('watermarkPositionDialog'), watermarkPositionStage: $('watermarkPositionStage'), watermarkPositionCanvas: $('watermarkPositionCanvas'), watermarkPositionLogo: $('watermarkPositionLogo'), saveWatermarkPositionBtn: $('saveWatermarkPositionBtn'), watermarkScale: $('watermarkScale'), watermarkScaleValue: $('watermarkScaleValue'), watermarkOpacity: $('watermarkOpacity'), watermarkOpacityValue: $('watermarkOpacityValue'), watermarkPreviewWrap: $('watermarkPreviewWrap'), watermarkPreview: $('watermarkPreview'), watermarkStatus: $('watermarkStatus'),
   referenceModelHint: $('referenceModelHint'), referenceFidelityRow: $('referenceFidelityRow'), referenceEnabled: $('referenceEnabled'), referenceFile: $('referenceFile'), uploadReferenceBtn: $('uploadReferenceBtn'), removeReferenceBtn: $('removeReferenceBtn'), referencePreviewWrap: $('referencePreviewWrap'), referencePreview: $('referencePreview'), referenceStatus: $('referenceStatus'), referenceMode: $('referenceMode'), referenceStrength: $('referenceStrength'), referenceStrengthValue: $('referenceStrengthValue'), referenceFidelity: $('referenceFidelity'), referenceFidelityValue: $('referenceFidelityValue'),
   vibeEnabled: $('vibeEnabled'), vibeFile: $('vibeFile'), uploadVibeBtn: $('uploadVibeBtn'), removeVibeBtn: $('removeVibeBtn'), vibePreviewWrap: $('vibePreviewWrap'), vibePreview: $('vibePreview'), vibeStatus: $('vibeStatus'), vibeStackSummary: $('vibeStackSummary'), vibeItemsEditor: $('vibeItemsEditor'), vibePresetSelect: $('vibePresetSelect'), loadVibePresetBtn: $('loadVibePresetBtn'), appendVibePresetBtn: $('appendVibePresetBtn'), saveVibePresetBtn: $('saveVibePresetBtn'), deleteVibePresetBtn: $('deleteVibePresetBtn'), vibeStrength: $('vibeStrength'), vibeStrengthValue: $('vibeStrengthValue'), vibeInformation: $('vibeInformation'), vibeInformationValue: $('vibeInformationValue'),
   toast: $('toast')
@@ -617,6 +617,26 @@ function cloneWatermarkLogoPositions(value){
     landscape:{...normalized.landscape},
   };
 }
+function layoutWatermarkPositionCanvas(){
+  const stage=els.watermarkPositionStage;
+  const canvas=els.watermarkPositionCanvas;
+  if(!stage||!canvas)return;
+  const ratios={portrait:3/4,square:1,landscape:4/3};
+  const ratio=ratios[watermarkPositionShape]||1;
+  const style=getComputedStyle(stage);
+  const padX=(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
+  const padY=(parseFloat(style.paddingTop)||0)+(parseFloat(style.paddingBottom)||0);
+  const availableWidth=Math.max(120,stage.clientWidth-padX);
+  const availableHeight=Math.max(160,stage.clientHeight-padY);
+  let width=Math.min(availableWidth,availableHeight*ratio);
+  let height=width/ratio;
+  if(height>availableHeight){
+    height=availableHeight;
+    width=height*ratio;
+  }
+  canvas.style.width=Math.floor(width)+'px';
+  canvas.style.height=Math.floor(height)+'px';
+}
 function layoutWatermarkPositionLogo(){
   const canvas=els.watermarkPositionCanvas;
   const logo=els.watermarkPositionLogo;
@@ -639,7 +659,10 @@ function renderWatermarkPositionEditor(){
   document.querySelectorAll('[data-watermark-shape]').forEach(button=>{
     button.classList.toggle('active',button.dataset.watermarkShape===watermarkPositionShape);
   });
-  requestAnimationFrame(layoutWatermarkPositionLogo);
+  requestAnimationFrame(()=>{
+    layoutWatermarkPositionCanvas();
+    layoutWatermarkPositionLogo();
+  });
 }
 function openWatermarkPositionEditor(){
   if(!currentWatermarkAsset?.blob){
@@ -651,9 +674,12 @@ function openWatermarkPositionEditor(){
   if(els.watermarkPositionLogo){
     els.watermarkPositionLogo.src=els.watermarkPreview?.src||watermarkPreviewUrl||'';
   }
-  renderWatermarkPositionEditor();
   els.watermarkPositionDialog?.showModal();
-  requestAnimationFrame(layoutWatermarkPositionLogo);
+  renderWatermarkPositionEditor();
+  requestAnimationFrame(()=>{
+    layoutWatermarkPositionCanvas();
+    layoutWatermarkPositionLogo();
+  });
 }
 function moveWatermarkPositionFromPointer(event){
   const canvas=els.watermarkPositionCanvas;
@@ -2993,6 +3019,42 @@ async function listWatermarkAssets(){
   if(!items.length&&await migrateLegacyWatermark())items=await listLocalAssets('watermark:');
   return items;
 }
+async function renameWatermarkAsset(key,name){
+  const item=await getLocalAsset(key);
+  if(!item?.blob)throw new Error('这个水印方案已经不存在');
+  const nextName=String(name||'').trim();
+  if(!nextName)throw new Error('名称不能为空');
+  await putAssetRecord({...item,name:nextName,updatedAt:Date.now()});
+}
+function openRenameWatermark(){
+  const asset=currentWatermarkAsset;
+  if(!asset?.key){
+    showToast('先选择水印');
+    return;
+  }
+  els.renameWatermarkInput.value=String(asset.name||'').trim();
+  els.renameWatermarkDialog?.showModal();
+  requestAnimationFrame(()=>els.renameWatermarkInput?.select());
+}
+async function saveRenamedWatermark(event){
+  event?.preventDefault();
+  const asset=currentWatermarkAsset;
+  if(!asset?.key)return;
+  const name=String(els.renameWatermarkInput?.value||'').trim();
+  if(!name){
+    els.renameWatermarkInput?.focus();
+    return;
+  }
+  try{
+    await renameWatermarkAsset(asset.key,name);
+    await refreshWatermarkUi();
+    els.renameWatermarkDialog?.close();
+    showToast('水印名称已修改');
+  }catch(error){
+    console.error(error);
+    showToast(error?.message||'修改名称失败');
+  }
+}
 async function getWatermarkAsset(){
   const items=await listWatermarkAssets();
   if(!items.length){
@@ -3040,6 +3102,7 @@ async function refreshWatermarkUi(){
   if(watermarkPreviewUrl){URL.revokeObjectURL(watermarkPreviewUrl);watermarkPreviewUrl=null;}
   const has=Boolean(currentWatermarkAsset?.blob);
   els.removeWatermarkBtn.disabled=!has;
+  if(els.renameWatermarkBtn)els.renameWatermarkBtn.disabled=!has;
   if(els.watermarkPositionBtn)els.watermarkPositionBtn.disabled=!has;
   if(has){
     watermarkPreviewUrl=URL.createObjectURL(currentWatermarkAsset.blob);
@@ -5036,6 +5099,8 @@ els.watermarkPresetSelect?.addEventListener('change',async()=>{
   saveJson(SETTINGS_KEY,settings);
   await refreshWatermarkUi();
 });
+els.renameWatermarkBtn?.addEventListener('click',openRenameWatermark);
+els.renameWatermarkForm?.addEventListener('submit',saveRenamedWatermark);
 els.removeWatermarkBtn?.addEventListener('click',async()=>{
   try{
     await deleteWatermarkAsset();
@@ -5183,6 +5248,12 @@ els.watermarkPositionLogo?.addEventListener('pointermove',event=>{
 });
 els.watermarkPositionLogo?.addEventListener('pointerup',endWatermarkPositionDrag);
 els.watermarkPositionLogo?.addEventListener('pointercancel',endWatermarkPositionDrag);
+window.addEventListener('resize',()=>{
+  if(els.watermarkPositionDialog?.open){
+    layoutWatermarkPositionCanvas();
+    layoutWatermarkPositionLogo();
+  }
+});
 els.saveWatermarkPositionBtn?.addEventListener('click',()=>{
   if(!watermarkPositionDraft)return;
   settings.watermarkLogoPositions=cloneWatermarkLogoPositions(watermarkPositionDraft);
