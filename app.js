@@ -10,6 +10,7 @@ const ANCHORS_KEY = 'isolde_nai_anchors_v1';
 const API_PRESETS_KEY = 'isolde_nai_api_presets_v1';
 const QUICK_WORDS_KEY = 'isolde_nai_quick_words_v1';
 const QUICK_WORD_CATEGORIES_KEY = 'isolde_nai_quick_word_categories_v1';
+const GALLERY_BROWSE_MODE_KEY = 'isolde_nai_gallery_browse_mode_v1';
 const DB_NAME = 'isolde-nai-gallery';
 const DB_VERSION = 4;
 
@@ -38,7 +39,7 @@ const els = {
   anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorOutfitList: $('anchorOutfitList'),
   outfitDialog: $('outfitDialog'), outfitForm: $('outfitForm'), outfitName: $('outfitName'), outfitPrompt: $('outfitPrompt'), outfitCharacterList: $('outfitCharacterList'), saveOutfitBtn: $('saveOutfitBtn'),
   workbenchOutfitPicker: $('workbenchOutfitPicker'),
-  galleryGrid: $('galleryGrid'), galleryCount: $('galleryCount'), galleryPresetFilter: $('galleryPresetFilter'), galleryPagination: $('galleryPagination'), clearGalleryBtn: $('clearGalleryBtn'), batchDeleteGalleryBtn: $('batchDeleteGalleryBtn'),
+  galleryGrid: $('galleryGrid'), galleryCount: $('galleryCount'), galleryPresetFilter: $('galleryPresetFilter'), galleryPagination: $('galleryPagination'), galleryPagedModeBtn: $('galleryPagedModeBtn'), galleryContinuousModeBtn: $('galleryContinuousModeBtn'), clearGalleryBtn: $('clearGalleryBtn'), batchDeleteGalleryBtn: $('batchDeleteGalleryBtn'),
   galleryViewer: $('galleryViewer'), galleryViewerImage: $('galleryViewerImage'), galleryViewerDelete: $('galleryViewerDelete'), galleryViewerClose: $('galleryViewerClose'), galleryViewerPrev: $('galleryViewerPrev'), galleryViewerNext: $('galleryViewerNext'), galleryViewerCounter: $('galleryViewerCounter'), galleryViewerMeta: $('galleryViewerMeta'),
   galleryExportProgressWrap: $('galleryExportProgressWrap'), galleryExportProgressBar: $('galleryExportProgressBar'), galleryExportProgressText: $('galleryExportProgressText'), galleryExportProgressPercent: $('galleryExportProgressPercent'), downloadGalleryZipBtn: $('downloadGalleryZipBtn'),
   apiPresetSelect: $('apiPresetSelect'), renameApiPresetBtn: $('renameApiPresetBtn'), deleteApiPresetBtn: $('deleteApiPresetBtn'),
@@ -67,6 +68,7 @@ let galleryBatchMode = false;
 let selectedGalleryIds = new Set();
 let galleryPage = 1;
 let galleryPresetFilter = '';
+let galleryBrowseMode = localStorage.getItem(GALLERY_BROWSE_MODE_KEY) === 'continuous' ? 'continuous' : 'paged';
 let galleryViewerItems = [];
 let galleryViewerIndex = -1;
 let galleryViewerObjectUrl = null;
@@ -4305,6 +4307,22 @@ function updateBatchDeleteButton(){
   else if(!selectedGalleryIds.size) els.batchDeleteGalleryBtn.textContent='退出批量';
   else els.batchDeleteGalleryBtn.textContent=`删除已选（${selectedGalleryIds.size}）`;
 }
+function updateGalleryBrowseModeUi(){
+  const paged=galleryBrowseMode==='paged';
+  els.galleryPagedModeBtn?.classList.toggle('active',paged);
+  els.galleryContinuousModeBtn?.classList.toggle('active',!paged);
+  els.galleryPagedModeBtn?.setAttribute('aria-pressed',paged?'true':'false');
+  els.galleryContinuousModeBtn?.setAttribute('aria-pressed',paged?'false':'true');
+}
+async function setGalleryBrowseMode(mode){
+  const next=mode==='continuous'?'continuous':'paged';
+  if(next===galleryBrowseMode){updateGalleryBrowseModeUi();return;}
+  galleryBrowseMode=next;
+  galleryPage=1;
+  localStorage.setItem(GALLERY_BROWSE_MODE_KEY,galleryBrowseMode);
+  updateGalleryBrowseModeUi();
+  await renderGallery();
+}
 function setGallerySelected(card,id,selected){
   if(selected) selectedGalleryIds.add(id);
   else selectedGalleryIds.delete(id);
@@ -4528,6 +4546,11 @@ function galleryPageTokens(current,total){
 }
 function renderGalleryPagination(totalItems){
   if(!els.galleryPagination) return;
+  if(galleryBrowseMode!=='paged'){
+    els.galleryPagination.replaceChildren();
+    els.galleryPagination.classList.add('hidden');
+    return;
+  }
   const totalPages=Math.max(1,Math.ceil(totalItems/GALLERY_PAGE_SIZE));
   galleryPage=Math.min(Math.max(1,galleryPage),totalPages);
   els.galleryPagination.replaceChildren();
@@ -4585,8 +4608,11 @@ async function renderGallery(){
     const totalPages=Math.max(1,Math.ceil(filteredItems.length/GALLERY_PAGE_SIZE));
     galleryPage=Math.min(Math.max(1,galleryPage),totalPages);
     const start=(galleryPage-1)*GALLERY_PAGE_SIZE;
-    const pageItems=filteredItems.slice(start,start+GALLERY_PAGE_SIZE);
+    const pageItems=galleryBrowseMode==='continuous'
+      ? filteredItems
+      : filteredItems.slice(start,start+GALLERY_PAGE_SIZE);
 
+    updateGalleryBrowseModeUi();
     if(galleryPresetFilter) els.galleryCount.textContent=`${filteredItems.length} / ${items.length} 张 · 保存在此设备`;
     else els.galleryCount.textContent=`${items.length} 张 · 保存在此设备`;
     updateBatchDeleteButton();
@@ -5021,10 +5047,12 @@ async function downloadPreparedGalleryZip(){
 }
 
 async function clearGallery(){
+  const items=await getGallery();
+  if(!items.length){showToast('图库已经是空的');return;}
   requestDeleteConfirmation({
-    title:'清空整个图库？',
-    message:'所有图片都会从这台设备的浏览器存储里删除，这个操作无法撤销。',
-    confirmText:'确认清空',
+    title:`清空图库里的 ${items.length} 张图片？`,
+    message:'这会永久删除当前设备图库里的全部图片，无法撤销。请确认你确实要清空整个图库。',
+    confirmText:`清空 ${items.length} 张`,
     action:async()=>{
       const db=await openDb();
       await new Promise((resolve,reject)=>{const tx=db.transaction('history','readwrite');tx.objectStore('history').clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('图库清空失败'));});
@@ -5259,9 +5287,23 @@ els.galleryPresetFilter?.addEventListener('change',async()=>{
   setGalleryBatchMode(false);
   await renderGallery();
 });
-els.batchDeleteGalleryBtn?.addEventListener('click',()=>{
+els.galleryPagedModeBtn?.addEventListener('click',()=>setGalleryBrowseMode('paged'));
+els.galleryContinuousModeBtn?.addEventListener('click',()=>setGalleryBrowseMode('continuous'));
+els.batchDeleteGalleryBtn?.addEventListener('click',async()=>{
   if(!galleryBatchMode){
-    selectedGalleryIds.clear();setGalleryBatchMode(true);return;
+    try{
+      const items=await getGallery();
+      const filteredItems=galleryPresetFilter
+        ? items.filter(item=>galleryItemPresetKey(item)===galleryPresetFilter)
+        : items;
+      selectedGalleryIds=new Set(filteredItems.map(item=>item.id));
+      setGalleryBatchMode(true);
+      await renderGallery();
+    }catch(e){
+      console.error(e);
+      showToast((e?.message||'进入批量删除失败').slice(0,160));
+    }
+    return;
   }
   if(!selectedGalleryIds.size){
     setGalleryBatchMode(false);return;
