@@ -51,7 +51,7 @@ The extension adds a small floating Isolde.nai orb beside the chat. Tap it to ch
 
 Automatic scene selection is immersive but human-triggered: the director checks each new character reply and, when a scene is worth illustrating, immediately inserts a small inline candidate card into the relevant paragraph of that same reply. NovelAI is called only when the user taps **生成**. The round count is only a quota window for how many candidate image points may appear.
 
-For scene planning, the extension can read recent chat context, the current/recent character cards, the user's persona, activated World Info, and the local Isolde.nai character-anchor library. Characters without a saved anchor can still be drawn from card/World Info/story details without being silently added to the permanent library.
+For scene planning, the extension can read recent chat context, the current/recent character cards, the user's persona, activated World Info, and the local Isolde.nai character-anchor library. When a named principal or recurring character has no saved anchor, the director separates stable appearance from scene-only tags and automatically adds that appearance to the local character library. One-off, unnamed, background, and generic-role NPCs remain temporary.
 
 Generated images are attached to the SillyTavern message that triggered them and saved through SillyTavern's image storage. NovelAI 4.5/V5 scenes use native per-character prompts so multi-character appearance tags stay separated.
 

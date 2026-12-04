@@ -13,7 +13,7 @@ import { deleteMediaFromServer } from '../../../chats.js';
 import { MEDIA_DISPLAY, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../../constants.js';
 
 const EXTENSION_KEY = 'isoldeNai';
-const EXTENSION_ASSET_VERSION = '0.10.8';
+const EXTENSION_ASSET_VERSION = '0.10.9';
 const UI_HOST_ID = 'isolde-nai-ui-host';
 const ORB_POS_KEY = 'isolde.nai.orb.pos.v1';
 const ORB_SIZE = 48;
@@ -985,9 +985,77 @@ function cleanSceneCharacters(value) {
     return {
       name: String(character.name || '').trim(),
       anchor: String(character.anchor || '').trim(),
-      prompt: String(character.prompt || character.appearance || '').trim(),
+      appearance: String(character.appearance || character.fixed_appearance || character.fixedAppearance || '').trim(),
+      prompt: String(character.prompt || character.scene_prompt || character.scenePrompt || '').trim(),
+      isMainCharacter: character.is_main_character === true || character.isMainCharacter === true,
     };
-  }).filter((character) => character && (character.anchor || character.prompt));
+  }).filter((character) => character && (character.anchor || character.appearance || character.prompt));
+}
+
+function normalizeAnchorIdentity(value) {
+  return String(value || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s._·•・\-—–\/\\()[\]{}'"“”‘’]+/g, '');
+}
+
+function isNamedMainCharacter(character) {
+  if (!character || character.isMainCharacter !== true) return false;
+  const name = String(character.name || '').trim();
+  const appearance = String(character.appearance || '').trim();
+  if (!name || !appearance) return false;
+  return !/^(?:npc|extra|passerby|stranger|guard|soldier|clerk|waiter|waitress|doctor|nurse|teacher|student|customer|crowd|路人|路人甲|路人乙|陌生人|守卫|士兵|店员|服务员|医生|护士|老师|学生|顾客|群众|男路人|女路人)$/i.test(name);
+}
+
+async function persistNewNamedMainAnchors(scenes, anchorEntries) {
+  const known = new Set((Array.isArray(anchorEntries) ? anchorEntries : [])
+    .map((item) => normalizeAnchorIdentity(item && item.name))
+    .filter(Boolean));
+  const candidates = [];
+
+  for (const scene of Array.isArray(scenes) ? scenes : []) {
+    for (const character of Array.isArray(scene && scene.characters) ? scene.characters : []) {
+      const key = normalizeAnchorIdentity(character && character.name);
+      if (!key || known.has(key) || !isNamedMainCharacter(character)) continue;
+      known.add(key);
+      candidates.push({
+        name: String(character.name || '').trim(),
+        prompt: String(character.appearance || '').trim(),
+      });
+    }
+  }
+
+  if (!candidates.length) return;
+
+  try {
+    const response = await bridgeRequest('upsertAnchors', { anchors: candidates }, 60000);
+    const saved = Array.isArray(response && response.anchors) ? response.anchors : [];
+    const savedByIdentity = new Map(saved
+      .map((item) => [normalizeAnchorIdentity(item && (item.requestedName || item.name)), item])
+      .filter(([key]) => key));
+
+    for (const scene of Array.isArray(scenes) ? scenes : []) {
+      for (const character of Array.isArray(scene && scene.characters) ? scene.characters : []) {
+        const savedItem = savedByIdentity.get(normalizeAnchorIdentity(character && character.name));
+        if (!savedItem) continue;
+        character.anchor = String(savedItem.name || character.name || '').trim();
+        character.appearance = '';
+        character.isMainCharacter = true;
+      }
+    }
+
+    for (const item of saved) {
+      const name = String((item && item.name) || '').trim();
+      if (name && !anchorEntries.some((entry) => normalizeAnchorIdentity(entry && entry.name) === normalizeAnchorIdentity(name))) {
+        anchorEntries.push({ id: item.id || '', name });
+      }
+    }
+
+    const createdNames = saved.filter((item) => item && item.created).map((item) => item.name).filter(Boolean);
+    if (createdNames.length) toast('已自动加入角色库：' + createdNames.join('、'), 'success');
+  } catch (error) {
+    console.warn('[Isolde.nai] automatic character anchor save failed; keeping temporary appearance', error);
+  }
 }
 
 function directorPrompt(messageId, force, anchorEntries = [], sourceContext = {}, maxScenes = 1) {
@@ -1012,7 +1080,7 @@ function directorPrompt(messageId, force, anchorEntries = [], sourceContext = {}
       : 'When generate=true, return between 1 and ' + maxScenes + ' scene objects, never more. Choose only genuinely useful illustrations; the plugin, not you, owns the final quota.',
     '',
     'Return JSON only with this exact structure:',
-    '{"generate":true,"reason":"short reason","scenes":[{"prompt":"base NovelAI scene tags","after_paragraph":1,"orientation":"portrait","characters":[{"name":"story character name","anchor":"exact library name or empty","prompt":"character-specific NovelAI tags"}]}]}',
+    '{"generate":true,"reason":"short reason","scenes":[{"prompt":"base NovelAI scene tags","after_paragraph":1,"orientation":"portrait","characters":[{"name":"stable story name","anchor":"exact library name or empty","appearance":"fixed appearance tags only when anchor is empty","prompt":"scene-specific NovelAI tags","is_main_character":true}]}]}',
     '',
     'Rules:',
     '- after_paragraph is 1-based and must point to the paragraph whose scene the image depicts.',
@@ -1032,9 +1100,10 @@ function directorPrompt(messageId, force, anchorEntries = [], sourceContext = {}
     '- Match expression intensity to the current moment. During strong physical or emotional action, prefer concrete eye, brow, mouth, jaw, breathing, tears, sweat, gripping, tension, arching, or trembling cues over generic calm, stern, focused, or flushed expressions alone.',
     '- Decide who is visibly present from all supplied sources and story continuity. A visible character does not need to exist in the fixed appearance library.',
     '- If a visible character matches an available anchor name, set anchor to that exact name. The plugin injects the saved fixed appearance after your response; you do not receive or rewrite that appearance prompt.',
-    '- For a visible character with no matching library entry, leave anchor empty and derive concise fixed appearance plus current clothing/action from the character card, persona, activated world info, and story context.',
-    '- Do not save or invent a permanent library entry. Library-missing characters stay temporary for this image.',
-    '- One-off or unnamed characters may be drawn from explicit story details without being added to the library.',
+    '- For a visible character with no matching library entry, leave anchor empty. Put stable physical traits only in appearance, and put current clothing, expression, pose, action, body response, and props only in prompt.',
+    '- Set is_main_character=true only for a named principal or recurring story character whose stable identity and appearance are supported by the supplied character card, persona, activated world info, or story context. The plugin will save that appearance into the character library automatically.',
+    '- Set is_main_character=false for one-off, background, generic-role, unnamed, or passerby NPCs. They remain temporary even when enough visible detail exists to draw them.',
+    '- Never promote a generic role label such as guard, clerk, doctor, stranger, or passerby into a permanent character. A proper stable story name is required.',
     '- Resolve names, nicknames, titles, pronouns, and indirect references from context instead of requiring literal name matches.',
     '- If two possible identities remain genuinely ambiguous, prefer the interpretation best supported by the immediate scene and earlier context; do not merge two characters into one.',
     '- Preserve explicit visual details from the conversation. Fixed anchor appearance is injected later by the plugin and should not be duplicated in your output.',
@@ -1355,7 +1424,7 @@ function repairDirectorPrompt(messageId, count, anchorEntries, acceptedRefs, rej
     'The full director pass already ran. Do not re-read or reconstruct the entire conversation. Use only the compact latest reply and scene summaries below.',
     '',
     'Return JSON only with this exact structure:',
-    '{"generate":true,"reason":"repair","scenes":[{"prompt":"base NovelAI scene tags","after_paragraph":1,"orientation":"portrait","characters":[{"name":"story character name","anchor":"exact library name or empty","prompt":"scene-specific NovelAI tags"}]}]}',
+    '{"generate":true,"reason":"repair","scenes":[{"prompt":"base NovelAI scene tags","after_paragraph":1,"orientation":"portrait","characters":[{"name":"stable story name","anchor":"exact library name or empty","appearance":"fixed appearance tags only when anchor is empty","prompt":"scene-specific NovelAI tags","is_main_character":true}]}]}',
     '',
     'Return exactly ' + count + ' replacement scene object' + (count === 1 ? '' : 's') + '.',
     '- after_paragraph is 1-based and must point to the paragraph depicted.',
@@ -1363,6 +1432,7 @@ function repairDirectorPrompt(messageId, count, anchorEntries, acceptedRefs, rej
     '- Keep scene prompt focused on environment, composition, camera, lighting, atmosphere, and shared relations.',
     '- Keep character prompt focused on current clothing, expression, pose, action, and props.',
     '- Reuse exact anchor names when a matching fixed-anchor name is available.',
+    '- For a missing named principal character, keep fixed physical traits in appearance and set is_main_character=true only when the compact reply clearly supports both identity and appearance. One-off or generic NPCs must use is_main_character=false.',
     '- Every replacement must differ materially from accepted scenes in at least two of: main action, framing/camera, staging/body position, setting.',
     '- Do not merely swap synonyms.',
     '',
@@ -1685,7 +1755,9 @@ async function planScenes(messageId, force, maxScenes = 1, onAccepted = null) {
 
   const commitAccepted = async (batch) => {
     const clean = Array.isArray(batch) ? batch.filter((scene) => scene && scene.prompt) : [];
-    if (!clean.length || typeof onAccepted !== 'function') return;
+    if (!clean.length) return;
+    await persistNewNamedMainAnchors(clean, anchorEntries);
+    if (typeof onAccepted !== 'function') return;
     await onAccepted(clean);
   };
 

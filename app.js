@@ -137,7 +137,7 @@ async function initZipWorker(){
     const btn=els.exportGalleryZipBtn;
     if(btn) btn.disabled=true;
     try{
-      const reg=await navigator.serviceWorker.register('./sw.js?v=106',{updateViaCache:'none'});
+      const reg=await navigator.serviceWorker.register('./sw.js?v=107',{updateViaCache:'none'});
       await reg.update().catch(()=>{});
       for(let i=0;i<24;i++){
         if(await pingZipWorker()){
@@ -2524,6 +2524,35 @@ function findSavedAnchor(...values){
   }
   return null;
 }
+function upsertAutomaticAnchors(value){
+  const requested=Array.isArray(value)?value:[];
+  const saved=[];
+  let changed=false;
+  for(const candidate of requested){
+    if(!candidate||typeof candidate!=='object')continue;
+    const requestedName=String(candidate.name||'').trim().slice(0,100);
+    const prompt=String(candidate.prompt||candidate.appearance||'').trim();
+    if(!requestedName||!prompt)continue;
+    const existing=findSavedAnchor(requestedName);
+    if(existing){
+      saved.push({id:existing.id,name:existing.name,requestedName,created:false});
+      continue;
+    }
+    const now=Date.now();
+    const item={
+      id:uid('anchor'),
+      name:requestedName,
+      prompt,
+      source:'tavern-auto',
+      createdAt:now,
+      updatedAt:now
+    };
+    anchors.unshift(item);
+    saved.push({id:item.id,name:item.name,requestedName,created:true});
+    changed=true;
+  }
+  return {saved,changed};
+}
 function resolveAutomaticCharacters(value) {
   if(!Array.isArray(value))return[];
   return value.map((character)=>{
@@ -2532,14 +2561,15 @@ function resolveAutomaticCharacters(value) {
     const characterName=String(character.name||'').trim();
     const saved=findSavedAnchor(anchorName,characterName);
     const savedPrompt=dedupeCharacterPromptTags(String(saved?.prompt||'').trim());
+    const discoveredAppearance=saved?'':dedupeCharacterPromptTags(String(character.appearance||character.fixed_appearance||character.fixedAppearance||'').trim());
     const rawCurrentPrompt=String(character.prompt||character.appearance||'').trim();
     // Anchored characters get permanent appearance from the saved anchor exactly once.
     // Director output may repeat appearance copied from the character card/persona;
     // remove tags already covered by the anchor while preserving scene-only tags.
     const currentPrompt=saved
       ? dedupeCharacterPromptTags(rawCurrentPrompt,savedPrompt)
-      : dedupeCharacterPromptTags(rawCurrentPrompt);
-    const prompt=cleanJoin([savedPrompt,currentPrompt]);
+      : dedupeCharacterPromptTags(rawCurrentPrompt,discoveredAppearance);
+    const prompt=cleanJoin([savedPrompt,discoveredAppearance,currentPrompt]);
     if(!prompt)return null;
     return {name:String(character.name||anchorName||'').trim(),anchor:saved?saved.name:'',prompt};
   }).filter(Boolean);
@@ -5437,6 +5467,21 @@ window.addEventListener('message',async(event)=>{
         name:String(item.name||'').trim()
       })).filter((item)=>item.name)
     },event.origin);
+    return;
+  }
+  if(data.type==='upsertAnchors'){
+    try{
+      const {saved,changed}=upsertAutomaticAnchors(data.anchors);
+      if(changed){
+        saveJson(ANCHORS_KEY,anchors);
+        renderAnchors();
+        renderAnchorPicker();
+        updateAssembly();
+      }
+      event.source?.postMessage({source:'isolde-nai-web',requestId:data.requestId,ok:true,anchors:saved},event.origin);
+    }catch(e){
+      event.source?.postMessage({source:'isolde-nai-web',requestId:data.requestId,ok:false,error:e?.message||String(e)},event.origin);
+    }
     return;
   }
   if(data.type==='getQuickSelections'){
