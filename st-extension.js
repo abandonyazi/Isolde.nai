@@ -2342,6 +2342,33 @@ function isoldeImageVersions(current, history=[]) {
   return items;
 }
 
+function closeAllMediaTools(except=null) {
+  document.querySelectorAll('.isolde-tools-open').forEach((element)=>{
+    if(element!==except)element.classList.remove('isolde-tools-open');
+  });
+}
+
+function bindMediaToolsToggle(container,imageElement) {
+  if(!container||!imageElement||container.dataset.isoldeToolsToggleBound==='1')return;
+  container.dataset.isoldeToolsToggleBound='1';
+  imageElement.addEventListener('click',(event)=>{
+    event.preventDefault();
+    event.stopPropagation();
+    const opening=!container.classList.contains('isolde-tools-open');
+    closeAllMediaTools(container);
+    container.classList.toggle('isolde-tools-open',opening);
+  });
+}
+
+if(!document.documentElement.dataset.isoldeMediaToolsDismissBound){
+  document.documentElement.dataset.isoldeMediaToolsDismissBound='1';
+  document.addEventListener('click',(event)=>{
+    if(event.target?.closest?.('.isolde-media-tools'))return;
+    if(event.target?.closest?.('.isolde-tools-open'))return;
+    closeAllMediaTools();
+  });
+}
+
 function createVersionViewer(imageElement, versions) {
   const list=Array.isArray(versions)?versions.filter(item=>item?.url):[];
   let index=Math.max(0,list.length-1);
@@ -2449,6 +2476,7 @@ function createPendingPlaceholder(messageId, item) {
 
     tools.append(...viewer.elements, reroll, sameSeed, download, watermarked, remove);
     wrap.append(img, tools);
+    bindMediaToolsToggle(wrap,img);
     card.appendChild(wrap);
     return card;
   }
@@ -2580,6 +2608,7 @@ function createMediaTools(messageId, mediaIndex, media, container=null) {
   });
 
   tools.append(...viewer.elements, reroll, sameSeed, download, watermarked, remove);
+  bindMediaToolsToggle(container,imageElement);
   return tools;
 }
 
