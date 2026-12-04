@@ -3118,8 +3118,27 @@ async function inspectWatermarkTransparency(file){
   const url=URL.createObjectURL(file);
   try{
     const image=await loadCanvasImage(url);
-    const info=inspectWatermarkPixels(image);
-    return info ? info.hasTransparency === true : null;
+    const width=Math.max(1,image.naturalWidth||1);
+    const height=Math.max(1,image.naturalHeight||1);
+    const tileSize=512;
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.min(tileSize,width);
+    canvas.height=Math.min(tileSize,height);
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx)return null;
+    for(let y=0;y<height;y+=tileSize){
+      for(let x=0;x<width;x+=tileSize){
+        const tileWidth=Math.min(tileSize,width-x);
+        const tileHeight=Math.min(tileSize,height-y);
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(image,x,y,tileWidth,tileHeight,0,0,tileWidth,tileHeight);
+        const data=ctx.getImageData(0,0,tileWidth,tileHeight).data;
+        for(let i=3;i<data.length;i+=4){
+          if(data[i]<255)return true;
+        }
+      }
+    }
+    return false;
   }catch(error){
     console.warn('[Isolde.nai] watermark transparency check failed',error);
     return null;
