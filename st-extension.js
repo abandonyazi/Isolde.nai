@@ -2227,17 +2227,24 @@ function beginTemporaryRerollPreview(buttons,blob){
   image.src=objectUrl;
   if(link)link.href=objectUrl;
   let finished=false;
-  const release=()=>{
+  const releaseNow=()=>{
     if(finished)return;
     finished=true;
     URL.revokeObjectURL(objectUrl);
   };
   return {
-    commit(){ release(); },
+    commit(){
+      if(finished)return;
+      finished=true;
+      setTimeout(()=>URL.revokeObjectURL(objectUrl),3000);
+    },
     rollback(){
       if(previousSrc)image.src=previousSrc;
-      if(link&&previousHref)link.href=previousHref;
-      release();
+      if(link){
+        if(previousHref)link.href=previousHref;
+        else link.removeAttribute('href');
+      }
+      releaseNow();
     }
   };
 }
