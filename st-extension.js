@@ -2241,6 +2241,10 @@ function createPendingPlaceholder(messageId, item) {
     remove.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if((viewer.getActive()?.url||'')!==String(image.url||'')){
+        toast('历史版本只用于浏览和下载；删除请先翻到最新一张。','warning');
+        return;
+      }
       void deletePendingSceneImage(messageId, item.id, reroll, sameSeed, download, watermarked, remove);
     });
 
@@ -2373,6 +2377,10 @@ function createMediaTools(messageId, mediaIndex, media, container=null) {
   remove.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
+    if((viewer.getActive()?.url||'')!==String(media.url||'')){
+      toast('历史版本只用于浏览和下载；删除请先翻到最新一张。','warning');
+      return;
+    }
     void deleteIsoldeMedia(messageId, mediaIndex, reroll, sameSeed, download, watermarked, remove);
   });
 
