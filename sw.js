@@ -1,5 +1,5 @@
-const CACHE = 'isolde-nai-v115';
-const SHELL = ['./', './index.html', './app.css?v=72', './app.js?v=115', './manifest.webmanifest', './icon.svg?v=16'];
+const CACHE = 'isolde-nai-v116';
+const SHELL = ['./', './index.html', './app.css?v=73', './app.js?v=116', './manifest.webmanifest', './icon.svg?v=16'];
 const DB_NAME = 'isolde-nai-gallery';
 const DB_VERSION = 4;
 
