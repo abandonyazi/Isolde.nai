@@ -39,7 +39,7 @@ const els = {
   anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorOutfitList: $('anchorOutfitList'),
   outfitDialog: $('outfitDialog'), outfitForm: $('outfitForm'), outfitName: $('outfitName'), outfitPrompt: $('outfitPrompt'), outfitCharacterList: $('outfitCharacterList'), saveOutfitBtn: $('saveOutfitBtn'),
   workbenchOutfitPicker: $('workbenchOutfitPicker'),
-  galleryGrid: $('galleryGrid'), galleryCount: $('galleryCount'), galleryPresetFilter: $('galleryPresetFilter'), galleryPagination: $('galleryPagination'), galleryPagedModeBtn: $('galleryPagedModeBtn'), galleryContinuousModeBtn: $('galleryContinuousModeBtn'), clearGalleryBtn: $('clearGalleryBtn'), batchDeleteGalleryBtn: $('batchDeleteGalleryBtn'),
+  galleryGrid: $('galleryGrid'), galleryCount: $('galleryCount'), galleryPresetFilter: $('galleryPresetFilter'), galleryPagination: $('galleryPagination'), galleryPagedModeBtn: $('galleryPagedModeBtn'), galleryContinuousModeBtn: $('galleryContinuousModeBtn'), clearGalleryBtn: $('clearGalleryBtn'), selectAllGalleryBtn: $('selectAllGalleryBtn'), batchDeleteGalleryBtn: $('batchDeleteGalleryBtn'),
   galleryViewer: $('galleryViewer'), galleryViewerImage: $('galleryViewerImage'), galleryViewerDelete: $('galleryViewerDelete'), galleryViewerClose: $('galleryViewerClose'), galleryViewerPrev: $('galleryViewerPrev'), galleryViewerNext: $('galleryViewerNext'), galleryViewerCounter: $('galleryViewerCounter'), galleryViewerMeta: $('galleryViewerMeta'),
   galleryExportProgressWrap: $('galleryExportProgressWrap'), galleryExportProgressBar: $('galleryExportProgressBar'), galleryExportProgressText: $('galleryExportProgressText'), galleryExportProgressPercent: $('galleryExportProgressPercent'), downloadGalleryZipBtn: $('downloadGalleryZipBtn'),
   apiPresetSelect: $('apiPresetSelect'), renameApiPresetBtn: $('renameApiPresetBtn'), deleteApiPresetBtn: $('deleteApiPresetBtn'),
@@ -4284,6 +4284,7 @@ function syncGalleryGridState(){
 function setGalleryBatchMode(enabled){
   galleryBatchMode=Boolean(enabled);
   if(!galleryBatchMode) selectedGalleryIds.clear();
+  els.selectAllGalleryBtn?.classList.toggle('hidden',!galleryBatchMode);
   els.galleryGrid.querySelectorAll('.gallery-card').forEach(card=>{
     card.classList.toggle('gallery-batch-mode',galleryBatchMode);
     if(!galleryBatchMode){
@@ -5289,20 +5290,24 @@ els.galleryPresetFilter?.addEventListener('change',async()=>{
 });
 els.galleryPagedModeBtn?.addEventListener('click',()=>setGalleryBrowseMode('paged'));
 els.galleryContinuousModeBtn?.addEventListener('click',()=>setGalleryBrowseMode('continuous'));
-els.batchDeleteGalleryBtn?.addEventListener('click',async()=>{
+els.selectAllGalleryBtn?.addEventListener('click',async()=>{
+  if(!galleryBatchMode)return;
+  try{
+    const items=await getGallery();
+    const filteredItems=galleryPresetFilter
+      ? items.filter(item=>galleryItemPresetKey(item)===galleryPresetFilter)
+      : items;
+    selectedGalleryIds=new Set(filteredItems.map(item=>item.id));
+    await renderGallery();
+  }catch(e){
+    console.error(e);
+    showToast((e?.message||'全选失败').slice(0,160));
+  }
+});
+els.batchDeleteGalleryBtn?.addEventListener('click',()=>{
   if(!galleryBatchMode){
-    try{
-      const items=await getGallery();
-      const filteredItems=galleryPresetFilter
-        ? items.filter(item=>galleryItemPresetKey(item)===galleryPresetFilter)
-        : items;
-      selectedGalleryIds=new Set(filteredItems.map(item=>item.id));
-      setGalleryBatchMode(true);
-      await renderGallery();
-    }catch(e){
-      console.error(e);
-      showToast((e?.message||'进入批量删除失败').slice(0,160));
-    }
+    selectedGalleryIds.clear();
+    setGalleryBatchMode(true);
     return;
   }
   if(!selectedGalleryIds.size){
