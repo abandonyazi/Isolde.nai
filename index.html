@@ -485,12 +485,15 @@
             </div>
             <div class="download-option-divider"></div>
           <input id="watermarkFile" class="watermark-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
-          <label class="field compact-field">
+          <div class="field compact-field">
             <span>水印方案</span>
-            <select id="watermarkPresetSelect">
-              <option value="">未选择水印</option>
-            </select>
-          </label>
+            <div class="watermark-preset-row">
+              <select id="watermarkPresetSelect">
+                <option value="">未选择水印</option>
+              </select>
+              <button id="renameWatermarkBtn" class="icon-btn watermark-rename-btn" type="button" aria-label="修改水印方案名称" title="修改名称">✎</button>
+            </div>
+          </div>
           <div class="watermark-actions">
             <button id="uploadWatermarkBtn" class="secondary-btn" type="button">新增水印</button>
             <button id="removeWatermarkBtn" class="text-btn danger" type="button" disabled>删除当前水印</button>
@@ -829,6 +832,23 @@
   </dialog>
 
 
+  <dialog id="renameWatermarkDialog" class="modal">
+    <form id="renameWatermarkForm" class="modal-panel api-preset-rename-panel">
+      <div class="modal-head">
+        <h2>修改水印名称</h2>
+        <button class="icon-btn" type="button" data-close="renameWatermarkDialog" aria-label="关闭">×</button>
+      </div>
+      <label class="field">
+        <span>方案名称</span>
+        <input id="renameWatermarkInput" maxlength="60" autocomplete="off" />
+      </label>
+      <div class="settings-actions">
+        <button class="secondary-btn" type="button" data-close="renameWatermarkDialog">取消</button>
+        <button class="primary-btn" type="submit">保存名称</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="watermarkPositionDialog" class="modal watermark-position-dialog">
     <div class="modal-panel watermark-position-panel">
       <div class="modal-head">
@@ -870,6 +890,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=202612041010"></script>
+  <script type="module" src="./app.js?v=202612041035"></script>
 </body>
 </html>
