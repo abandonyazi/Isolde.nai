@@ -2096,33 +2096,65 @@ async function rerollPendingScene(messageId, pendingId, keepSeed, ...buttons) {
   }
 }
 
-async function deletePendingSceneImage(messageId, pendingId, ...buttons) {
-  if (running) return;
-  const context = getContext();
-  const message = context && context.chat && context.chat[Number(messageId)];
-  const item = pendingScenesFor(message).find((scene) => scene && scene.id === pendingId);
-  const currentImage = item?.image;
-  if (!item || !currentImage?.url) return;
-
-  buttons.forEach((button) => { if (button) button.disabled = true; });
-  try {
-    const history = Array.isArray(item.history) ? item.history : [];
-    item.image = history.length ? history.pop() : null;
-    item.history = history;
-    await persistSceneSlot(messageId, message);
-
-    try { await deleteMediaFromServer(currentImage.url, true); } catch {}
-    try {
-      await bridgeRequest('deleteGallery', {
-        galleryId: currentImage.isolde_gallery_id || '',
-        seed: currentImage.isolde_seed || '',
-        scenePrompt: currentImage.isolde_scene_prompt || currentImage.title || item.prompt || '',
-      }, 60000);
-    } catch (error) {
-      console.warn('[Isolde.nai] scene slot gallery deletion failed', error);
+async function deleteStoredImageVersion(version, fallbackScene='', label='image version') {
+  if(!version)return;
+  if(version.url){
+    try{await deleteMediaFromServer(version.url,true);}catch(error){
+      console.warn('[Isolde.nai] '+label+' file deletion failed',error);
     }
-  } finally {
-    buttons.forEach((button) => { if (button) button.disabled = false; });
+  }
+  try{
+    await bridgeRequest('deleteGallery',{
+      galleryId:version.isolde_gallery_id||'',
+      seed:version.isolde_seed||'',
+      scenePrompt:version.isolde_scene_prompt||version.title||fallbackScene||'',
+    },60000);
+  }catch(error){
+    console.warn('[Isolde.nai] '+label+' gallery deletion failed',error);
+  }
+}
+
+async function deletePendingSceneImage(messageId, pendingId, targetUrl='', ...buttons) {
+  if(running)return;
+  const context=getContext();
+  const message=context&&context.chat&&context.chat[Number(messageId)];
+  const item=pendingScenesFor(message).find(scene=>scene&&scene.id===pendingId);
+  const currentImage=item?.image;
+  if(!item||!currentImage?.url)return;
+
+  const history=Array.isArray(item.history)?[...item.history]:[];
+  const requested=String(targetUrl||currentImage.url);
+  const deletingLatest=requested===String(currentImage.url);
+  const historyIndex=deletingLatest?-1:history.findIndex(version=>String(version?.url||'')===requested);
+  const target=deletingLatest?currentImage:(historyIndex>=0?history[historyIndex]:null);
+  if(!target?.url){
+    toast('这张历史图已经不在这里了。','warning');
+    return;
+  }
+  if(!globalThis.confirm('删除当前正在看的这张图？\n只会删除这一版，并同步清理对应的酒馆图片文件和 Isolde.nai 图库记录。'))return;
+
+  running=true;
+  buttons.forEach(button=>{if(button)button.disabled=true;});
+  setState('generating','正在删除这一个版本…');
+  try{
+    if(deletingLatest){
+      item.image=history.length?{...history.pop()}:null;
+      item.history=history;
+    }else{
+      history.splice(historyIndex,1);
+      item.history=history;
+    }
+    await persistSceneSlot(messageId,message);
+    await deleteStoredImageVersion(target,item.prompt,'scene slot version');
+    setState('success',deletingLatest&&item.image?'已删除，切到上一张':'这个版本已删除');
+    setTimeout(()=>setState('idle','待机'),1200);
+  }catch(error){
+    console.error('[Isolde.nai] scene slot version deletion failed',error);
+    setState('error',error?.message||'删除失败');
+    toast(error?.message||'删除失败','error');
+  }finally{
+    running=false;
+    buttons.forEach(button=>{if(button)button.disabled=false;});
   }
 }
 
@@ -2238,11 +2270,7 @@ function createPendingPlaceholder(messageId, item) {
     remove.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if((viewer.getActive()?.url||'')!==String(image.url||'')){
-        toast('历史版本只用于浏览和下载；删除请先翻到最新一张。','warning');
-        return;
-      }
-      void deletePendingSceneImage(messageId, item.id, reroll, sameSeed, download, watermarked, remove);
+      void deletePendingSceneImage(messageId,item.id,viewer.getActive()?.url||image.url,reroll,sameSeed,download,watermarked,remove);
     });
 
     tools.append(...viewer.elements, reroll, sameSeed, download, watermarked, remove);
@@ -2374,11 +2402,7 @@ function createMediaTools(messageId, mediaIndex, media, container=null) {
   remove.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if((viewer.getActive()?.url||'')!==String(media.url||'')){
-      toast('历史版本只用于浏览和下载；删除请先翻到最新一张。','warning');
-      return;
-    }
-    void deleteIsoldeMedia(messageId, mediaIndex, reroll, sameSeed, download, watermarked, remove);
+    void deleteIsoldeMedia(messageId,mediaIndex,viewer.getActive()?.url||media.url,reroll,sameSeed,download,watermarked,remove);
   });
 
   tools.append(...viewer.elements, reroll, sameSeed, download, watermarked, remove);
@@ -2646,58 +2670,73 @@ async function downloadIsoldeMedia(media, button, watermarked = false) {
   }
 }
 
-async function deleteIsoldeMedia(messageId, mediaIndex, ...buttons) {
-  if (running) {
-    toast('上一批图片还在生成。', 'warning');
+async function deleteIsoldeMedia(messageId,mediaIndex,targetUrl='',...buttons){
+  if(running){
+    toast('上一批图片还在生成。','warning');
     return;
   }
 
-  const context = getContext();
-  const message = context && context.chat && context.chat[Number(messageId)];
-  const media = message && message.extra && Array.isArray(message.extra.media)
-    ? message.extra.media[Number(mediaIndex)]
-    : null;
-  if (!media || media.source !== 'Isolde.nai') {
-    toast('这张图已经不在这里了。', 'warning');
+  const context=getContext();
+  const message=context&&context.chat&&context.chat[Number(messageId)];
+  const media=message&&message.extra&&Array.isArray(message.extra.media)
+    ?message.extra.media[Number(mediaIndex)]
+    :null;
+  if(!media||media.source!=='Isolde.nai'){
+    toast('这张图已经不在这里了。','warning');
     return;
   }
 
-  const history = Array.isArray(media.isolde_history) ? [...media.isolde_history] : [];
-  const willRestore = history.length > 0;
-  const confirmText = willRestore
-    ? '删除这张图？\n删除后会恢复上一张重 Roll 版本；当前图会从 SillyTavern 图片文件和 Isolde.nai 图库移除。'
-    : '删除这张图？\n会同时从当前楼层、SillyTavern 图片文件和 Isolde.nai 图库移除。';
-  if (!globalThis.confirm(confirmText)) return;
+  const history=Array.isArray(media.isolde_history)?[...media.isolde_history]:[];
+  const requested=String(targetUrl||media.url);
+  const deletingLatest=requested===String(media.url);
+  const historyIndex=deletingLatest?-1:history.findIndex(version=>String(version?.url||'')===requested);
+  const target=deletingLatest?media:(historyIndex>=0?history[historyIndex]:null);
+  if(!target?.url){
+    toast('这张历史图已经不在这里了。','warning');
+    return;
+  }
+  if(!globalThis.confirm('删除当前正在看的这张图？\n只会删除这一版，并同步清理对应的酒馆图片文件和 Isolde.nai 图库记录。'))return;
 
-  running = true;
-  buttons.forEach((button) => { if (button) button.disabled = true; });
-  setState('generating', willRestore ? '正在恢复上一张…' : '正在删除…');
+  running=true;
+  buttons.forEach(button=>{if(button)button.disabled=true;});
+  setState('generating','正在删除这一个版本…');
 
-  try {
-    const oldUrl = media.url;
-    const oldGalleryId = media.isolde_gallery_id || '';
-    const oldSeed = media.isolde_seed || '';
-    const oldScene = media.isolde_scene_prompt || media.title || '';
+  try{
+    let removedWholeSlot=false;
+    let restoredPrevious=false;
 
-    if (willRestore) {
-      const previous = { ...history.pop() };
-      if (history.length) previous.isolde_history = history;
-      else delete previous.isolde_history;
-      message.extra.media.splice(Number(mediaIndex), 1, previous);
-      message.extra.media_index = Number(mediaIndex);
-    } else {
-      message.extra.media.splice(Number(mediaIndex), 1);
+    if(deletingLatest){
+      if(history.length){
+        const previous={...history.pop()};
+        if(history.length)previous.isolde_history=history;
+        else delete previous.isolde_history;
+        message.extra.media.splice(Number(mediaIndex),1,previous);
+        message.extra.media_index=Number(mediaIndex);
+        restoredPrevious=true;
+      }else{
+        message.extra.media.splice(Number(mediaIndex),1);
+        removedWholeSlot=true;
+      }
+    }else{
+      history.splice(historyIndex,1);
+      const updated={...media};
+      if(history.length)updated.isolde_history=history;
+      else delete updated.isolde_history;
+      message.extra.media.splice(Number(mediaIndex),1,updated);
+      message.extra.media_index=Number(mediaIndex);
+    }
 
-      if (message.extra.media.length) {
-        const current = Number(message.extra.media_index);
-        if (!Number.isFinite(current) || current >= message.extra.media.length) {
-          message.extra.media_index = Math.max(0, message.extra.media.length - 1);
-        } else if (current > Number(mediaIndex)) {
-          message.extra.media_index = current - 1;
-        } else if (current === Number(mediaIndex)) {
-          message.extra.media_index = Math.min(Number(mediaIndex), message.extra.media.length - 1);
+    if(removedWholeSlot){
+      if(message.extra.media.length){
+        const current=Number(message.extra.media_index);
+        if(!Number.isFinite(current)||current>=message.extra.media.length){
+          message.extra.media_index=Math.max(0,message.extra.media.length-1);
+        }else if(current>Number(mediaIndex)){
+          message.extra.media_index=current-1;
+        }else if(current===Number(mediaIndex)){
+          message.extra.media_index=Math.min(Number(mediaIndex),message.extra.media.length-1);
         }
-      } else {
+      }else{
         delete message.extra.media;
         delete message.extra.media_index;
         delete message.extra.media_display;
@@ -2705,38 +2744,25 @@ async function deleteIsoldeMedia(messageId, mediaIndex, ...buttons) {
       }
     }
 
-    const jq = globalThis.jQuery || globalThis.$;
-    const element = jq ? jq('#chat .mes[mesid="' + messageId + '"]') : null;
-    if (element && element.length) {
-      appendMediaToMessage(message, element, SCROLL_BEHAVIOR.KEEP);
+    const jq=globalThis.jQuery||globalThis.$;
+    const element=jq?jq('#chat .mes[mesid="'+messageId+'"]'):null;
+    if(element&&element.length){
+      appendMediaToMessage(message,element,SCROLL_BEHAVIOR.KEEP);
       queueDecorate(messageId);
     }
-    if (context.saveChat) await context.saveChat();
+    if(context.saveChat)await context.saveChat();
 
-    if (oldUrl) {
-      try { await deleteMediaFromServer(oldUrl, true); } catch {}
-    }
+    await deleteStoredImageVersion(target,media.isolde_scene_prompt||media.title||'','inline media version');
 
-    try {
-      await bridgeRequest('deleteGallery', {
-        galleryId: oldGalleryId,
-        seed: oldSeed,
-        scenePrompt: oldScene,
-      }, 60000);
-    } catch (error) {
-      console.warn('[Isolde.nai] local gallery deletion failed', error);
-      toast('楼层图片已删，但 Isolde.nai 本地图库删除失败。', 'warning');
-    }
-
-    setState('success', willRestore ? '已恢复上一张' : '图片已删除');
-    setTimeout(() => setState('idle', '待机'), 1400);
-  } catch (error) {
-    console.error('[Isolde.nai] delete failed', error);
-    setState('error', (error && error.message) || '删除失败');
-    toast((error && error.message) || '删除失败', 'error');
-  } finally {
-    running = false;
-    buttons.forEach((button) => { if (button) button.disabled = false; });
+    setState('success',restoredPrevious?'已删除，切到上一张':'这个版本已删除');
+    setTimeout(()=>setState('idle','待机'),1200);
+  }catch(error){
+    console.error('[Isolde.nai] version deletion failed',error);
+    setState('error',error?.message||'删除失败');
+    toast(error?.message||'删除失败','error');
+  }finally{
+    running=false;
+    buttons.forEach(button=>{if(button)button.disabled=false;});
   }
 }
 
