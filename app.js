@@ -708,6 +708,7 @@ function loadState() {
   els.aspect.value = aspectFor(Number(els.width.value), Number(els.height.value));
   updateEndpointUi();
   renderApiPresets();
+  void refreshModels({notify:false});
   renderPresetSelect();
   renderPresetLibrary();
   renderAnchors();
@@ -2684,7 +2685,8 @@ function buildNaiPayload(seed=null,promptOverride=null,sizeOverride=null) {
   const source=promptOverride&&typeof promptOverride==='object'?promptOverride:assemblePrompts();
   const positive=String(source.basePositive ?? source.positive ?? '');
   const negative=String(source.negative||'');
-  const model=els.model.value;
+  const model=String(els.model.value||'').trim();
+  if(!model) throw new Error('先选择或填写模型');
   const isV5=model.startsWith('nai-diffusion-5');
   const characters=resolveAutomaticCharacters(source.characters);
   const charCaptions=supportsCharacterPrompts(model)
@@ -3237,6 +3239,7 @@ async function testConnection(){
       els.settingsStatus.textContent='NAI 中转地址与 Token 已保存 · 生图时验证接口';
       setConnectionState('ready','NAI 中转 · 设置已保存');
     }
+    await refreshModels({notify:false});
   }catch(e){els.settingsStatus.className='settings-status bad';els.settingsStatus.textContent=e?.message||String(e);setConnectionState('error','连接测试失败');}
 }
 function openDb(){
@@ -5138,7 +5141,9 @@ els.aspect.addEventListener('change',()=>setAspect(els.aspect.value));
 for(const id of ['sampler','steps','cfg']) els[id].addEventListener('change',saveSettings);
 els.guidanceRescale?.addEventListener('input',()=>{updateGuidanceRescaleUi();});
 els.guidanceRescale?.addEventListener('change',saveSettings);
+els.model.addEventListener('input',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();});
 els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();saveSettings();});
+els.refreshModelsBtn?.addEventListener('click',()=>void refreshModels({notify:true}));
 for(const id of ['width','height']) els[id].addEventListener('change',()=>{els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));saveSettings();});
 els.seed.addEventListener('change',saveSettings);
 els.clearWorkbenchBtn.addEventListener('click',()=>{els.scenePrompt.value='';els.extraNegative.value='';updateAssembly();els.scenePrompt.focus();});
@@ -5296,7 +5301,8 @@ els.apiPresetSelect?.addEventListener('change',()=>{
 els.renameApiPresetBtn?.addEventListener('click',openRenameApiPreset);
 els.renameApiPresetForm?.addEventListener('submit',saveRenamedApiPreset);
 els.deleteApiPresetBtn?.addEventListener('click',deleteCurrentApiPreset);
-els.apiFormat.addEventListener('change',()=>{updateEndpointUi();saveSettings();});
+els.apiFormat.addEventListener('change',()=>{updateEndpointUi();saveSettings();void refreshModels({notify:false});});
+els.endpoint.addEventListener('change',()=>{updateEndpointUi();saveSettings();void refreshModels({notify:false});});
 els.toggleKeyBtn.addEventListener('click',()=>{const hidden=els.apiKey.type==='password';els.apiKey.type=hidden?'text':'password';els.toggleKeyBtn.textContent=hidden?'隐藏':'显示';});
 let tokenSaveTimer=null;
 els.apiKey.addEventListener('input',()=>{
@@ -5311,7 +5317,7 @@ els.rememberKey.addEventListener('change',()=>{
 });
 els.testBtn.addEventListener('click',testConnection);
 els.saveSettingsBtn.addEventListener('click',()=>{
-  try{rehydrateConnectionFields();normalizedEndpoint(els.apiFormat.value,els.endpoint.value);const key=els.apiKey.value.trim()||loadSavedToken();if(!key)throw new Error('Token 还是空的');if(!els.apiKey.value.trim())els.apiKey.value=key;persistTokenIfRemembered();saveSettings();const preset=saveCurrentApiPreset();els.settingsStatus.className='settings-status ok';els.settingsStatus.textContent=`设置已保存 · ${apiPresetLabel(preset)}`;setConnectionState('ready',isOfficialBase(els.endpoint.value)?'NAI 官网 · Token 已保存':'接口设置已保存');showToast('接口设置与 API 预设已保存');}
+  try{rehydrateConnectionFields();normalizedEndpoint(els.apiFormat.value,els.endpoint.value);const key=els.apiKey.value.trim()||loadSavedToken();if(!key)throw new Error('Token 还是空的');if(!els.apiKey.value.trim())els.apiKey.value=key;persistTokenIfRemembered();saveSettings();const preset=saveCurrentApiPreset();void refreshModels({notify:false});els.settingsStatus.className='settings-status ok';els.settingsStatus.textContent=`设置已保存 · ${apiPresetLabel(preset)}`;setConnectionState('ready',isOfficialBase(els.endpoint.value)?'NAI 官网 · Token 已保存':'接口设置已保存');showToast('接口设置与 API 预设已保存');}
   catch(e){els.settingsStatus.className='settings-status bad';els.settingsStatus.textContent=e.message;}
 });
 els.galleryPresetFilter?.addEventListener('change',async()=>{
