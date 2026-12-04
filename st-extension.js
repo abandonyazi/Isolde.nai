@@ -2072,10 +2072,6 @@ async function rerollPendingScene(messageId, pendingId, keepSeed, ...buttons) {
         height: Number(item.height) || Number(currentImage.height) || undefined,
       }],
       seeds,
-      promptOverrides: currentImage.isolde_prompt ? [{
-        positive: String(currentImage.isolde_prompt || ''),
-        negative: String(currentImage.isolde_negative || ''),
-      }] : [],
       sizeOverrides: [{
         width: Number(item.width) || Number(currentImage.width) || undefined,
         height: Number(item.height) || Number(currentImage.height) || undefined,
@@ -2133,6 +2129,51 @@ async function deletePendingSceneImage(messageId, pendingId, ...buttons) {
   }
 }
 
+function isoldeImageVersions(current, history=[]) {
+  const items=(Array.isArray(history)?history:[]).filter(item=>item&&item.url).map(item=>({...item}));
+  if(current?.url){
+    const latest={...current};
+    delete latest.isolde_history;
+    items.push(latest);
+  }
+  return items;
+}
+
+function createVersionViewer(imageElement, versions) {
+  const list=Array.isArray(versions)?versions.filter(item=>item?.url):[];
+  let index=Math.max(0,list.length-1);
+  const prev=document.createElement('button');
+  const next=document.createElement('button');
+  const counter=document.createElement('span');
+  prev.type='button';next.type='button';
+  prev.className='isolde-version-nav';
+  next.className='isolde-version-nav';
+  counter.className='isolde-version-counter';
+  prev.textContent='‹';
+  next.textContent='›';
+
+  const update=()=>{
+    if(!list.length)return;
+    index=Math.min(list.length-1,Math.max(0,index));
+    const active=list[index];
+    if(imageElement){
+      imageElement.src=active.url;
+      const anchor=imageElement.closest?.('a');
+      if(anchor)anchor.href=active.url;
+    }
+    counter.textContent=(index+1)+' / '+list.length;
+    prev.disabled=index<=0;
+    next.disabled=index>=list.length-1;
+  };
+  prev.addEventListener('click',(event)=>{event.preventDefault();event.stopPropagation();index--;update();});
+  next.addEventListener('click',(event)=>{event.preventDefault();event.stopPropagation();index++;update();});
+  update();
+  return {
+    elements:list.length>1?[prev,counter,next]:[],
+    getActive:()=>list[index]||list[list.length-1]||null,
+  };
+}
+
 function createPendingPlaceholder(messageId, item) {
   const card = document.createElement('div');
   card.className = 'isolde-generation-placeholder';
@@ -2154,6 +2195,7 @@ function createPendingPlaceholder(messageId, item) {
 
     const tools = document.createElement('div');
     tools.className = 'isolde-media-tools';
+    const viewer=createVersionViewer(img,isoldeImageVersions(image,item.history));
 
     const reroll = document.createElement('button');
     reroll.type = 'button';
@@ -2189,12 +2231,12 @@ function createPendingPlaceholder(messageId, item) {
     download.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      void downloadIsoldeMedia(image, download, false);
+      void downloadIsoldeMedia(viewer.getActive()||image, download, false);
     });
     watermarked.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      void downloadIsoldeMedia(image, watermarked, true);
+      void downloadIsoldeMedia(viewer.getActive()||image, watermarked, true);
     });
     remove.addEventListener('click', (event) => {
       event.preventDefault();
@@ -2202,7 +2244,7 @@ function createPendingPlaceholder(messageId, item) {
       void deletePendingSceneImage(messageId, item.id, reroll, sameSeed, download, watermarked, remove);
     });
 
-    tools.append(reroll, sameSeed, download, watermarked, remove);
+    tools.append(...viewer.elements, reroll, sameSeed, download, watermarked, remove);
     wrap.append(img, tools);
     card.appendChild(wrap);
     return card;
@@ -2272,19 +2314,21 @@ function decoratePendingScenes(messageId, message, root, textRoot) {
   });
 }
 
-function createMediaTools(messageId, mediaIndex, media) {
+function createMediaTools(messageId, mediaIndex, media, container=null) {
   const tools = document.createElement('div');
   tools.className = 'isolde-media-tools';
+  const imageElement=container?.querySelector?.('img')||null;
+  const viewer=createVersionViewer(imageElement,isoldeImageVersions(media,media?.isolde_history));
 
   const reroll = document.createElement('button');
   reroll.type = 'button';
   reroll.textContent = '重Roll';
-  reroll.title = '保留画面词，换一个新 seed';
+  reroll.title = '保留场景与角色状态，使用当前工作台预设换一个新 seed';
 
   const sameSeed = document.createElement('button');
   sameSeed.type = 'button';
   sameSeed.textContent = '同seed';
-  sameSeed.title = '保留当前 seed 再生成一张';
+  sameSeed.title = '保留场景与当前 seed，使用当前工作台预设再生成一张';
 
   const download = document.createElement('button');
   download.type = 'button';
@@ -2317,13 +2361,13 @@ function createMediaTools(messageId, mediaIndex, media) {
   download.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    void downloadIsoldeMedia(media, download, false);
+    void downloadIsoldeMedia(viewer.getActive()||media, download, false);
   });
 
   watermarked.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    void downloadIsoldeMedia(media, watermarked, true);
+    void downloadIsoldeMedia(viewer.getActive()||media, watermarked, true);
   });
 
   remove.addEventListener('click', (event) => {
@@ -2332,7 +2376,7 @@ function createMediaTools(messageId, mediaIndex, media) {
     void deleteIsoldeMedia(messageId, mediaIndex, reroll, sameSeed, download, watermarked, remove);
   });
 
-  tools.append(reroll, sameSeed, download, watermarked, remove);
+  tools.append(...viewer.elements, reroll, sameSeed, download, watermarked, remove);
   return tools;
 }
 
@@ -2399,9 +2443,8 @@ function decorateMessageMedia(messageId) {
       const media = message.extra.media[index];
       if (!media || media.source !== 'Isolde.nai') return;
       applyInlineMediaGeometry(container, media);
-      if (!container.querySelector('.isolde-media-tools')) {
-        container.appendChild(createMediaTools(messageId, index, media));
-      }
+      container.querySelector('.isolde-media-tools')?.remove();
+      container.appendChild(createMediaTools(messageId, index, media, container));
     });
     return;
   }
@@ -2433,9 +2476,8 @@ function decorateMessageMedia(messageId) {
     applyInlineMediaGeometry(container, media);
     const nativeControls = container.querySelector('.mes_img_controls');
     if (nativeControls) nativeControls.style.display = 'none';
-    if (!container.querySelector('.isolde-media-tools')) {
-      container.appendChild(createMediaTools(messageId, mediaIndex, media));
-    }
+    container.querySelector('.isolde-media-tools')?.remove();
+    container.appendChild(createMediaTools(messageId, mediaIndex, media, container));
     slot.appendChild(container);
   }
 }
@@ -2727,10 +2769,6 @@ async function rerollMedia(messageId, mediaIndex, keepSeed, ...buttons) {
         characters: cleanSceneCharacters(media.isolde_characters),
       }],
       seeds,
-      promptOverrides: media.isolde_prompt ? [{
-        positive: String(media.isolde_prompt || ''),
-        negative: String(media.isolde_negative || ''),
-      }] : [],
       sizeOverrides: [{
         width: Number(media.width) || undefined,
         height: Number(media.height) || undefined,
