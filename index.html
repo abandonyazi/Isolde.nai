@@ -182,13 +182,12 @@
             <span>模型</span>
             <div class="model-picker">
               <div class="model-picker-row">
-                <input id="model" autocomplete="off" placeholder="选择模型，或手动输入 model id" />
-                <button id="modelMenuBtn" type="button" class="chip" aria-expanded="false" aria-controls="modelMenu">选择</button>
-                <button id="refreshModelsBtn" type="button" class="chip">刷新</button>
+                <input id="model" readonly autocomplete="off" aria-haspopup="listbox" aria-expanded="false" aria-controls="modelMenu" placeholder="点这里选择模型" />
+                <button id="modelEditBtn" type="button" class="model-edit-btn" aria-label="手动填写 model id" title="手动填写 model id">✎</button>
               </div>
-              <div id="modelMenu" class="model-menu hidden"></div>
+              <div id="modelMenu" class="model-menu hidden" role="listbox"></div>
             </div>
-            <small id="modelStatus" class="subtle compact-note">模型列表会跟随当前接口地址读取，也可以直接手动填写。</small>
+            <small id="modelStatus" class="subtle compact-note">点模型栏读取并选择；铅笔可手动填写 model id。</small>
           </label>
           <label class="field">
             <span>采样器</span>
@@ -673,11 +672,11 @@
             <label class="field">
               <span>模型</span>
               <div class="model-picker">
-                <div class="model-picker-row model-picker-row-compact">
-                  <input id="presetModel" autocomplete="off" placeholder="选择模型，或手动输入 model id" />
-                  <button id="presetModelMenuBtn" type="button" class="chip" aria-expanded="false" aria-controls="presetModelMenu">选择</button>
+                <div class="model-picker-row">
+                  <input id="presetModel" readonly autocomplete="off" aria-haspopup="listbox" aria-expanded="false" aria-controls="presetModelMenu" placeholder="点这里选择模型" />
+                  <button id="presetModelEditBtn" type="button" class="model-edit-btn" aria-label="手动填写 model id" title="手动填写 model id">✎</button>
                 </div>
-                <div id="presetModelMenu" class="model-menu hidden"></div>
+                <div id="presetModelMenu" class="model-menu hidden" role="listbox"></div>
               </div>
             </label>
             <label class="field">
