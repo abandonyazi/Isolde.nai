@@ -583,7 +583,8 @@ function loadState() {
   els.watermarkOpacityValue.textContent = `${els.watermarkOpacity.value}%`;
   if (els.watermarkMode) els.watermarkMode.value = ['auto','overlay','logo'].includes(settings.watermarkMode) ? settings.watermarkMode : 'auto';
   settings.watermarkLogoPositions = normalizeWatermarkLogoPositions(settings.watermarkLogoPositions);
-  if (els.watermarkScale) els.watermarkScale.value = String(clampNumber(settings.watermarkScale,8,80,24));
+  settings.watermarkLogoScales = normalizeWatermarkLogoScales(settings.watermarkLogoScales,settings.watermarkScale);
+  if (els.watermarkScale) els.watermarkScale.value = String(settings.watermarkLogoScales.portrait);
   if (els.watermarkScaleValue) els.watermarkScaleValue.textContent = `${els.watermarkScale.value}%`;
   updateWatermarkModeUi();
   if (els.keepNaiMetadata) els.keepNaiMetadata.checked = settings.keepNaiMetadata === true;
@@ -621,6 +622,26 @@ function cloneWatermarkLogoPositions(value){
     landscape:{...normalized.landscape},
   };
 }
+function normalizeWatermarkLogoScales(value,legacy){
+  const fallback=clampNumber(legacy,8,80,24);
+  const source=value&&typeof value==='object'?value:{};
+  return {
+    portrait:clampNumber(source.portrait,8,80,fallback),
+    square:clampNumber(source.square,8,80,fallback),
+    landscape:clampNumber(source.landscape,8,80,fallback),
+  };
+}
+function cloneWatermarkLogoScales(value,legacy){
+  return {...normalizeWatermarkLogoScales(value,legacy)};
+}
+function currentWatermarkDraftScale(){
+  return clampNumber(watermarkScaleDraft?.[watermarkPositionShape],8,80,24);
+}
+function syncWatermarkScaleControl(){
+  const value=currentWatermarkDraftScale();
+  if(els.watermarkScale)els.watermarkScale.value=String(Math.round(value));
+  if(els.watermarkScaleValue)els.watermarkScaleValue.textContent=Math.round(value)+'%';
+}
 function layoutWatermarkPositionCanvas(){
   const stage=els.watermarkPositionStage;
   const canvas=els.watermarkPositionCanvas;
@@ -648,7 +669,7 @@ function layoutWatermarkPositionLogo(){
   const point=watermarkPositionDraft[watermarkPositionShape]||{x:.5,y:.5};
   const rect=canvas.getBoundingClientRect();
   if(rect.width<=0||rect.height<=0)return;
-  const scale=clampNumber(watermarkScaleDraft ?? settings.watermarkScale,8,80,24)/100;
+  const scale=currentWatermarkDraftScale()/100;
   const naturalWidth=Math.max(1,logo.naturalWidth||1);
   const naturalHeight=Math.max(1,logo.naturalHeight||1);
   const factor=Math.min(rect.width*scale/naturalWidth,rect.height*scale/naturalHeight);
@@ -663,6 +684,7 @@ function renderWatermarkPositionEditor(){
   document.querySelectorAll('[data-watermark-shape]').forEach(button=>{
     button.classList.toggle('active',button.dataset.watermarkShape===watermarkPositionShape);
   });
+  syncWatermarkScaleControl();
   requestAnimationFrame(()=>{
     layoutWatermarkPositionCanvas();
     layoutWatermarkPositionLogo();
@@ -674,9 +696,8 @@ function openWatermarkPositionEditor(){
     return;
   }
   watermarkPositionDraft=cloneWatermarkLogoPositions(settings.watermarkLogoPositions);
-  watermarkScaleDraft=clampNumber(settings.watermarkScale,8,80,24);
-  if(els.watermarkScale)els.watermarkScale.value=String(Math.round(watermarkScaleDraft));
-  if(els.watermarkScaleValue)els.watermarkScaleValue.textContent=Math.round(watermarkScaleDraft)+'%';
+  watermarkScaleDraft=cloneWatermarkLogoScales(settings.watermarkLogoScales,settings.watermarkScale);
+  syncWatermarkScaleControl();
   watermarkPositionShape=watermarkShapeForDimensions(Number(els.width?.value)||1,Number(els.height?.value)||1);
   if(els.watermarkPositionLogo){
     els.watermarkPositionLogo.src=els.watermarkPreview?.src||watermarkPreviewUrl||'';
