@@ -78,20 +78,27 @@ function ensureUiShadowRoot() {
       }
       #isolde-nai-popover{
         position:fixed !important;
-        right:13px !important;
-        bottom:calc(env(safe-area-inset-bottom) + 126px) !important;
+        left:50% !important;
+        top:50% !important;
+        right:auto !important;
+        bottom:auto !important;
         z-index:2147482001 !important;
-        width:min(320px,calc(100vw - 26px)) !important;
+        width:min(430px,calc(100vw - 28px)) !important;
+        max-height:min(88dvh,760px) !important;
+        overflow-y:auto !important;
+        overscroll-behavior:contain !important;
+        -webkit-overflow-scrolling:touch !important;
         padding:14px !important;
-        border-radius:18px !important;
+        border-radius:20px !important;
         border:1px solid rgba(154,183,207,.35) !important;
         background:rgba(234,242,248,.97) !important;
         color:#263746 !important;
-        box-shadow:0 18px 45px rgba(14,34,52,.24) !important;
+        box-shadow:0 22px 60px rgba(14,34,52,.28) !important;
         box-sizing:border-box !important;
         opacity:1 !important;
         visibility:visible !important;
         pointer-events:auto !important;
+        transform:translate(-50%,-50%) !important;
       }
       #isolde-nai-popover:not(.open){
         opacity:0 !important;
@@ -115,27 +122,21 @@ function closeWorkbenchUi() {
 }
 
 function positionQuickSettingsUi() {
-  if (!popover || !orb) return;
-  const rect = orb.getBoundingClientRect();
-  const gap = 10;
-  const width = Math.min(320, Math.max(240, window.innerWidth - 26));
-  const viewportH = window.visualViewport?.height || window.innerHeight || document.documentElement.clientHeight || 0;
-  const viewportW = window.visualViewport?.width || window.innerWidth || document.documentElement.clientWidth || 0;
-
-  let left = Math.min(Math.max(13, rect.right - width), Math.max(13, viewportW - width - 13));
-  let top = rect.bottom + gap;
+  if (!popover) return;
+  const viewport = window.visualViewport;
+  const viewportW = viewport?.width || window.innerWidth || document.documentElement.clientWidth || 0;
+  const viewportH = viewport?.height || window.innerHeight || document.documentElement.clientHeight || 0;
+  const offsetLeft = viewport?.offsetLeft || 0;
+  const offsetTop = viewport?.offsetTop || 0;
+  const width = Math.min(430, Math.max(280, viewportW - 28));
 
   popover.style.setProperty('width', width + 'px', 'important');
-  popover.style.setProperty('left', left + 'px', 'important');
+  popover.style.setProperty('left', (offsetLeft + viewportW / 2) + 'px', 'important');
+  popover.style.setProperty('top', (offsetTop + viewportH / 2) + 'px', 'important');
   popover.style.setProperty('right', 'auto', 'important');
   popover.style.setProperty('bottom', 'auto', 'important');
-
-  // Measure after width is applied; if it would run off the bottom, place it above the orb.
-  const estimatedH = Math.max(popover.scrollHeight || 0, 250);
-  if (top + estimatedH > viewportH - 12) {
-    top = Math.max(12, rect.top - estimatedH - gap);
-  }
-  popover.style.setProperty('top', top + 'px', 'important');
+  popover.style.setProperty('max-height', Math.max(280, viewportH - 28) + 'px', 'important');
+  popover.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
 }
 
 function openQuickSettingsUi() {
@@ -147,7 +148,6 @@ function openQuickSettingsUi() {
   popover.style.setProperty('opacity', '1', 'important');
   popover.style.setProperty('visibility', 'visible', 'important');
   popover.style.setProperty('pointer-events', 'auto', 'important');
-  popover.style.setProperty('transform', 'none', 'important');
 }
 
 function closeQuickSettingsUi() {
@@ -470,7 +470,7 @@ function renderControls() {
   const tagKeyStatus = popover.querySelector('[data-isolde-tag-key-status]');
   if (enabled) enabled.checked = s.enabled;
   if (tagSecondary) tagSecondary.checked = s.tagUseSecondaryApi;
-  if (tagFields) tagFields.hidden = !s.tagUseSecondaryApi;
+  if (tagFields) tagFields.hidden = false;
   if (tagUrl && document.activeElement !== tagUrl) tagUrl.value = s.tagSecondaryUrl;
   if (tagModel && document.activeElement !== tagModel) tagModel.value = s.tagSecondaryModel;
   if (tagStream) tagStream.checked = s.tagSecondaryStream !== false;
