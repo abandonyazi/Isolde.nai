@@ -5439,6 +5439,52 @@ window.addEventListener('message',async(event)=>{
     },event.origin);
     return;
   }
+  if(data.type==='getQuickSelections'){
+    try{
+      const watermarkItems=await listWatermarkAssets();
+      event.source?.postMessage({
+        source:'isolde-nai-web',
+        requestId:data.requestId,
+        ok:true,
+        presets:presets.map(item=>({id:String(item.id||''),name:String(item.name||'未命名预设')})).filter(item=>item.id),
+        presetId:String(settings.presetId||''),
+        watermarks:watermarkItems.map(item=>({key:String(item.key||''),name:String(item.name||'未命名水印')})).filter(item=>item.key),
+        watermarkKey:String(settings.watermarkAssetKey||'')
+      },event.origin);
+    }catch(e){
+      event.source?.postMessage({source:'isolde-nai-web',requestId:data.requestId,ok:false,error:e?.message||String(e)},event.origin);
+    }
+    return;
+  }
+  if(data.type==='setQuickPreset'){
+    try{
+      const id=String(data.presetId||'');
+      const preset=presets.find(item=>String(item.id||'')===id);
+      if(!preset)throw new Error('预设已经不存在');
+      selectPromptPreset(preset.id);
+      saveSettings();
+      event.source?.postMessage({source:'isolde-nai-web',requestId:data.requestId,ok:true,presetId:preset.id,name:preset.name||''},event.origin);
+    }catch(e){
+      event.source?.postMessage({source:'isolde-nai-web',requestId:data.requestId,ok:false,error:e?.message||String(e)},event.origin);
+    }
+    return;
+  }
+  if(data.type==='setQuickWatermark'){
+    try{
+      const key=String(data.watermarkKey||'');
+      const items=await listWatermarkAssets();
+      const selected=items.find(item=>String(item.key||'')===key);
+      if(!selected)throw new Error('水印方案已经不存在');
+      settings.watermarkAssetKey=selected.key;
+      saveJson(SETTINGS_KEY,settings);
+      await refreshWatermarkUi();
+      saveSettings();
+      event.source?.postMessage({source:'isolde-nai-web',requestId:data.requestId,ok:true,watermarkKey:selected.key,name:selected.name||''},event.origin);
+    }catch(e){
+      event.source?.postMessage({source:'isolde-nai-web',requestId:data.requestId,ok:false,error:e?.message||String(e)},event.origin);
+    }
+    return;
+  }
   if(data.type==='deleteGallery'){
     try{
       const deleted=await deleteGalleryBridgeItem(data);
