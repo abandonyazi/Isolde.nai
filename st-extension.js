@@ -159,6 +159,13 @@ function closeQuickSettingsUi() {
   popover.style.setProperty('pointer-events', 'none', 'important');
 }
 
+function recenterQuickSettingsUi() {
+  if (popover?.classList.contains('open')) positionQuickSettingsUi();
+}
+window.addEventListener('resize', recenterQuickSettingsUi, { passive: true });
+window.visualViewport?.addEventListener('resize', recenterQuickSettingsUi, { passive: true });
+window.visualViewport?.addEventListener('scroll', recenterQuickSettingsUi, { passive: true });
+
 function loadOrbPosition() {
   try {
     const raw = localStorage.getItem(ORB_POS_KEY);
