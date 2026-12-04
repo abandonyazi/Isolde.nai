@@ -4896,7 +4896,8 @@ els.watermarkFile?.addEventListener('change',async()=>{
   try{
     await saveWatermarkAsset(file);
     await refreshWatermarkUi();
-    showToast('水印已保存到这台设备');
+    saveSettings();
+    showToast('已新增水印方案');
   }catch(e){
     console.error(e);
     showToast('水印保存失败');
@@ -4904,14 +4905,20 @@ els.watermarkFile?.addEventListener('change',async()=>{
     els.watermarkFile.value='';
   }
 });
+els.watermarkPresetSelect?.addEventListener('change',async()=>{
+  settings.watermarkAssetKey=els.watermarkPresetSelect.value||'';
+  saveJson(SETTINGS_KEY,settings);
+  await refreshWatermarkUi();
+});
 els.removeWatermarkBtn?.addEventListener('click',async()=>{
   try{
     await deleteWatermarkAsset();
     await refreshWatermarkUi();
-    showToast('水印已移除');
+    saveSettings();
+    showToast('当前水印已删除');
   }catch(e){
     console.error(e);
-    showToast('移除水印失败');
+    showToast('删除水印失败');
   }
 });
 els.uploadReferenceBtn?.addEventListener('click',()=>els.referenceFile?.click());
@@ -5029,6 +5036,12 @@ els.watermarkOpacity?.addEventListener('input',()=>{
   els.watermarkOpacityValue.textContent=`${els.watermarkOpacity.value}%`;
 });
 els.watermarkOpacity?.addEventListener('change',saveSettings);
+els.watermarkScale?.addEventListener('input',()=>{
+  els.watermarkScaleValue.textContent=`${els.watermarkScale.value}%`;
+});
+els.watermarkScale?.addEventListener('change',saveSettings);
+els.watermarkMode?.addEventListener('change',saveSettings);
+els.watermarkPosition?.addEventListener('change',saveSettings);
 els.keepNaiMetadata?.addEventListener('change',()=>{
   saveSettings();
   showToast(els.keepNaiMetadata.checked ? '保存图片时将保留 NAI 元数据' : '保存图片时将移除 NAI 元数据');
