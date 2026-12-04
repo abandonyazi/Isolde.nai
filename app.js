@@ -22,7 +22,7 @@ const els = {
   scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'),
   qualityTags: $('qualityTags'), qualityPosition: $('qualityPosition'),
   assembledPrompt: $('assembledPrompt'), assembledNegative: $('assembledNegative'),
-  aspect: $('aspect'), model: $('model'), modelMenuBtn: $('modelMenuBtn'), modelMenu: $('modelMenu'), refreshModelsBtn: $('refreshModelsBtn'), modelStatus: $('modelStatus'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
+  aspect: $('aspect'), model: $('model'), modelEditBtn: $('modelEditBtn'), modelMenu: $('modelMenu'), modelStatus: $('modelStatus'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
   clearWorkbenchBtn: $('clearWorkbenchBtn'), randomSeedBtn: $('randomSeedBtn'), jumpAnchorsBtn: $('jumpAnchorsBtn'),
   quickWordsBtn: $('quickWordsBtn'), quickWordsMenu: $('quickWordsMenu'), quickWordsDialog: $('quickWordsDialog'),
   quickWordForm: $('quickWordForm'), quickWordId: $('quickWordId'), quickWordFormCategorySelect: $('quickWordFormCategorySelect'), quickWordName: $('quickWordName'), quickWordPrompt: $('quickWordPrompt'), quickWordList: $('quickWordList'), cancelQuickWordEditBtn: $('cancelQuickWordEditBtn'), saveQuickWordBtn: $('saveQuickWordBtn'),
@@ -32,7 +32,7 @@ const els = {
   insertAnchorPromptsBtn: $('insertAnchorPromptsBtn'), insertAnchorMenu: $('insertAnchorMenu'),
   generateBtn: $('generateBtn'), generateLabel: $('generateLabel'), generateSpinner: $('generateSpinner'),
   emptyResult: $('emptyResult'), resultWrap: $('resultWrap'), resultImage: $('resultImage'), deleteResultBtn: $('deleteResultBtn'), saveLink: $('saveLink'), saveWatermarkedBtn: $('saveWatermarkedBtn'), regenBtn: $('regenBtn'), newSeedBtn: $('newSeedBtn'),
-  presetList: $('presetList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), importChatu8Btn: $('importChatu8Btn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetModelMenuBtn: $('presetModelMenuBtn'), presetModelMenu: $('presetModelMenu'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
+  presetList: $('presetList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), importChatu8Btn: $('importChatu8Btn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetModelEditBtn: $('presetModelEditBtn'), presetModelMenu: $('presetModelMenu'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
   defaultPromptDialog: $('defaultPromptDialog'), defaultPromptPositive: $('defaultPromptPositive'), defaultPromptNegative: $('defaultPromptNegative'), saveDefaultPromptBtn: $('saveDefaultPromptBtn'),
   naiInspectDialog: $('naiInspectDialog'), naiInspectFile: $('naiInspectFile'), chooseNaiInspectBtn: $('chooseNaiInspectBtn'), replaceNaiInspectBtn: $('replaceNaiInspectBtn'), naiInspectEmpty: $('naiInspectEmpty'), naiInspectResult: $('naiInspectResult'), naiInspectPreview: $('naiInspectPreview'), naiInspectFileName: $('naiInspectFileName'), naiInspectSource: $('naiInspectSource'), naiInspectPresetName: $('naiInspectPresetName'), naiInspectArtist: $('naiInspectArtist'), naiInspectPositive: $('naiInspectPositive'), naiInspectNegative: $('naiInspectNegative'), naiInspectParams: $('naiInspectParams'), naiInspectUseAsCover: $('naiInspectUseAsCover'), addInspectedPresetBtn: $('addInspectedPresetBtn'),
   anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorOutfitList: $('anchorOutfitList'),
@@ -403,11 +403,11 @@ function extractModelIds(payload) {
   }
   return ids;
 }
-function closeModelMenu(menu,button){
+function closeModelMenu(menu,input){
   menu?.classList.add('hidden');
-  button?.setAttribute('aria-expanded','false');
+  input?.setAttribute('aria-expanded','false');
 }
-function renderSingleModelMenu(menu,input,button,query=''){
+function renderSingleModelMenu(menu,input,query=''){
   if(!menu||!input)return;
   const needle=String(query||'').trim().toLowerCase();
   const items=needle
@@ -417,7 +417,7 @@ function renderSingleModelMenu(menu,input,button,query=''){
   if(!items.length){
     const empty=document.createElement('div');
     empty.className='model-menu-empty';
-    empty.textContent=availableModels.length?'没有匹配项，可继续手动输入':'当前没有可显示的模型列表';
+    empty.textContent=availableModels.length?'没有匹配项':'当前接口没有可显示的模型列表，可点铅笔手动填写';
     menu.appendChild(empty);
     return;
   }
@@ -425,31 +425,47 @@ function renderSingleModelMenu(menu,input,button,query=''){
     const option=document.createElement('button');
     option.type='button';
     option.className='model-menu-option';
+    option.setAttribute('role','option');
     option.textContent=id;
     option.classList.toggle('selected',String(input.value||'').trim()===id);
     option.addEventListener('click',()=>{
       input.value=id;
-      closeModelMenu(menu,button);
+      input.readOnly=true;
+      closeModelMenu(menu,input);
       input.dispatchEvent(new Event('change',{bubbles:true}));
     });
     menu.appendChild(option);
   }
 }
-function openModelMenu(menu,input,button){
+function openModelMenu(menu,input){
   if(!menu||!input)return;
-  renderSingleModelMenu(menu,input,button,'');
+  renderSingleModelMenu(menu,input,'');
   menu.classList.remove('hidden');
-  button?.setAttribute('aria-expanded','true');
+  input.setAttribute('aria-expanded','true');
 }
-function toggleModelMenu(menu,input,button){
-  if(!menu||!input)return;
-  if(menu.classList.contains('hidden'))openModelMenu(menu,input,button);
-  else closeModelMenu(menu,button);
+async function openModelPicker(menu,input){
+  if(!menu||!input||!input.readOnly)return;
+  await refreshModels({notify:false});
+  openModelMenu(menu,input);
+}
+function enableManualModelInput(input,menu){
+  if(!input)return;
+  closeModelMenu(menu,input);
+  input.readOnly=false;
+  requestAnimationFrame(()=>{
+    input.focus();
+    input.select?.();
+  });
+}
+function finishManualModelInput(input){
+  if(!input)return;
+  input.readOnly=true;
+  input.dispatchEvent(new Event('change',{bubbles:true}));
 }
 function renderModelOptions(models = availableModels) {
   availableModels = Array.isArray(models) ? [...models] : [];
-  renderSingleModelMenu(els.modelMenu,els.model,els.modelMenuBtn,'');
-  renderSingleModelMenu(els.presetModelMenu,els.presetModel,els.presetModelMenuBtn,'');
+  renderSingleModelMenu(els.modelMenu,els.model,'');
+  renderSingleModelMenu(els.presetModelMenu,els.presetModel,'');
 }
 function modelListEndpoints(raw) {
   const base = naiFeatureBase(raw);
@@ -592,7 +608,7 @@ function applyApiPreset(id) {
   els.settingsStatus.textContent = `已切换到 ${apiPresetLabel(item)}`;
   setConnectionState(item.token ? 'ready' : '', item.token ? 'API 预设已载入' : 'API 预设已载入 · 等待 Token');
   renderApiPresets();
-  void refreshModels({notify:false});
+  renderModelOptions(isOfficialBase(els.endpoint.value)?OFFICIAL_NAI_MODELS:[]);
 }
 function openRenameApiPreset() {
   const id = els.apiPresetSelect?.value;
@@ -764,7 +780,7 @@ function loadState() {
   els.aspect.value = aspectFor(Number(els.width.value), Number(els.height.value));
   updateEndpointUi();
   renderApiPresets();
-  void refreshModels({notify:false});
+  renderModelOptions(isOfficialBase(els.endpoint.value)?OFFICIAL_NAI_MODELS:[]);
   renderPresetSelect();
   renderPresetLibrary();
   renderAnchors();
@@ -3339,7 +3355,6 @@ async function testConnection(){
       els.settingsStatus.textContent='NAI 中转地址与 Token 已保存 · 生图时验证接口';
       setConnectionState('ready','NAI 中转 · 设置已保存');
     }
-    await refreshModels({notify:false});
   }catch(e){els.settingsStatus.className='settings-status bad';els.settingsStatus.textContent=e?.message||String(e);setConnectionState('error','连接测试失败');}
 }
 function openDb(){
@@ -5241,26 +5256,26 @@ els.aspect.addEventListener('change',()=>setAspect(els.aspect.value));
 for(const id of ['sampler','steps','cfg']) els[id].addEventListener('change',saveSettings);
 els.guidanceRescale?.addEventListener('input',()=>{updateGuidanceRescaleUi();});
 els.guidanceRescale?.addEventListener('change',saveSettings);
-els.model.addEventListener('input',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();renderSingleModelMenu(els.modelMenu,els.model,els.modelMenuBtn,els.model.value);});
+els.model.addEventListener('click',()=>{if(els.model.readOnly)void openModelPicker(els.modelMenu,els.model);});
+els.model.addEventListener('input',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();});
 els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();saveSettings();});
-els.model.addEventListener('focus',()=>openModelMenu(els.modelMenu,els.model,els.modelMenuBtn));
-els.modelMenuBtn?.addEventListener('click',(event)=>{event.stopPropagation();toggleModelMenu(els.modelMenu,els.model,els.modelMenuBtn);});
-els.presetModel?.addEventListener('focus',()=>openModelMenu(els.presetModelMenu,els.presetModel,els.presetModelMenuBtn));
-els.presetModel?.addEventListener('input',()=>renderSingleModelMenu(els.presetModelMenu,els.presetModel,els.presetModelMenuBtn,els.presetModel.value));
-els.presetModelMenuBtn?.addEventListener('click',(event)=>{event.stopPropagation();toggleModelMenu(els.presetModelMenu,els.presetModel,els.presetModelMenuBtn);});
+els.model.addEventListener('blur',()=>{if(!els.model.readOnly)setTimeout(()=>finishManualModelInput(els.model),0);});
+els.modelEditBtn?.addEventListener('click',(event)=>{event.stopPropagation();enableManualModelInput(els.model,els.modelMenu);});
+els.presetModel?.addEventListener('click',()=>{if(els.presetModel.readOnly)void openModelPicker(els.presetModelMenu,els.presetModel);});
+els.presetModel?.addEventListener('blur',()=>{if(!els.presetModel.readOnly)setTimeout(()=>finishManualModelInput(els.presetModel),0);});
+els.presetModelEditBtn?.addEventListener('click',(event)=>{event.stopPropagation();enableManualModelInput(els.presetModel,els.presetModelMenu);});
 document.addEventListener('click',(event)=>{
   if(!event.target.closest?.('.model-picker')){
-    closeModelMenu(els.modelMenu,els.modelMenuBtn);
-    closeModelMenu(els.presetModelMenu,els.presetModelMenuBtn);
+    closeModelMenu(els.modelMenu,els.model);
+    closeModelMenu(els.presetModelMenu,els.presetModel);
   }
 });
 document.addEventListener('keydown',(event)=>{
   if(event.key==='Escape'){
-    closeModelMenu(els.modelMenu,els.modelMenuBtn);
-    closeModelMenu(els.presetModelMenu,els.presetModelMenuBtn);
+    closeModelMenu(els.modelMenu,els.model);
+    closeModelMenu(els.presetModelMenu,els.presetModel);
   }
 });
-els.refreshModelsBtn?.addEventListener('click',()=>void refreshModels({notify:true}));
 for(const id of ['width','height']) els[id].addEventListener('change',()=>{els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));saveSettings();});
 els.seed.addEventListener('change',saveSettings);
 els.clearWorkbenchBtn.addEventListener('click',()=>{els.scenePrompt.value='';els.extraNegative.value='';updateAssembly();els.scenePrompt.focus();});
@@ -5418,8 +5433,8 @@ els.apiPresetSelect?.addEventListener('change',()=>{
 els.renameApiPresetBtn?.addEventListener('click',openRenameApiPreset);
 els.renameApiPresetForm?.addEventListener('submit',saveRenamedApiPreset);
 els.deleteApiPresetBtn?.addEventListener('click',deleteCurrentApiPreset);
-els.apiFormat.addEventListener('change',()=>{updateEndpointUi();saveSettings();void refreshModels({notify:false});});
-els.endpoint.addEventListener('change',()=>{updateEndpointUi();saveSettings();void refreshModels({notify:false});});
+els.apiFormat.addEventListener('change',()=>{updateEndpointUi();saveSettings();renderModelOptions(isOfficialBase(els.endpoint.value)?OFFICIAL_NAI_MODELS:[]);});
+els.endpoint.addEventListener('change',()=>{updateEndpointUi();saveSettings();renderModelOptions(isOfficialBase(els.endpoint.value)?OFFICIAL_NAI_MODELS:[]);});
 els.toggleKeyBtn.addEventListener('click',()=>{const hidden=els.apiKey.type==='password';els.apiKey.type=hidden?'text':'password';els.toggleKeyBtn.textContent=hidden?'隐藏':'显示';});
 let tokenSaveTimer=null;
 els.apiKey.addEventListener('input',()=>{
@@ -5434,7 +5449,7 @@ els.rememberKey.addEventListener('change',()=>{
 });
 els.testBtn.addEventListener('click',testConnection);
 els.saveSettingsBtn.addEventListener('click',()=>{
-  try{rehydrateConnectionFields();normalizedEndpoint(els.apiFormat.value,els.endpoint.value);const key=els.apiKey.value.trim()||loadSavedToken();if(!key)throw new Error('Token 还是空的');if(!els.apiKey.value.trim())els.apiKey.value=key;persistTokenIfRemembered();saveSettings();const preset=saveCurrentApiPreset();void refreshModels({notify:false});els.settingsStatus.className='settings-status ok';els.settingsStatus.textContent=`设置已保存 · ${apiPresetLabel(preset)}`;setConnectionState('ready',isOfficialBase(els.endpoint.value)?'NAI 官网 · Token 已保存':'接口设置已保存');showToast('接口设置与 API 预设已保存');}
+  try{rehydrateConnectionFields();normalizedEndpoint(els.apiFormat.value,els.endpoint.value);const key=els.apiKey.value.trim()||loadSavedToken();if(!key)throw new Error('Token 还是空的');if(!els.apiKey.value.trim())els.apiKey.value=key;persistTokenIfRemembered();saveSettings();const preset=saveCurrentApiPreset();renderModelOptions(isOfficialBase(els.endpoint.value)?OFFICIAL_NAI_MODELS:[]);els.settingsStatus.className='settings-status ok';els.settingsStatus.textContent=`设置已保存 · ${apiPresetLabel(preset)}`;setConnectionState('ready',isOfficialBase(els.endpoint.value)?'NAI 官网 · Token 已保存':'接口设置已保存');showToast('接口设置与 API 预设已保存');}
   catch(e){els.settingsStatus.className='settings-status bad';els.settingsStatus.textContent=e.message;}
 });
 els.galleryPresetFilter?.addEventListener('change',async()=>{
