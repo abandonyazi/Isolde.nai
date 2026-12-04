@@ -484,17 +484,48 @@
               </label>
             </div>
             <div class="download-option-divider"></div>
-            <p class="settings-fold-note">默认不使用水印。上传透明水印图后，「保存水印版」会输出高质量 JPEG（98%）分享版，不保留 NAI 元数据；水印只保存在这台设备。</p>
+            <p class="settings-fold-note">可以保存多个水印方案。「智能」会把与原图比例接近、带透明区域的素材当全幅覆盖层；JPG、白底图或小 Logo 会按角标处理，避免把原图整张盖住。水印版输出高质量 JPEG（98%），不保留 NAI 元数据。</p>
           
           <input id="watermarkFile" class="watermark-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+          <label class="field compact-field">
+            <span>水印方案</span>
+            <select id="watermarkPresetSelect">
+              <option value="">未选择水印</option>
+            </select>
+          </label>
           <div class="watermark-actions">
-            <button id="uploadWatermarkBtn" class="secondary-btn" type="button">上传水印</button>
-            <button id="removeWatermarkBtn" class="text-btn danger" type="button" disabled>移除水印</button>
+            <button id="uploadWatermarkBtn" class="secondary-btn" type="button">新增水印</button>
+            <button id="removeWatermarkBtn" class="text-btn danger" type="button" disabled>删除当前水印</button>
+          </div>
+          <div class="grid two watermark-layout-grid">
+            <label class="field compact-field">
+              <span>叠加方式</span>
+              <select id="watermarkMode">
+                <option value="auto">智能（推荐）</option>
+                <option value="overlay">全幅覆盖</option>
+                <option value="logo">角标 Logo</option>
+              </select>
+            </label>
+            <label class="field compact-field">
+              <span>Logo 位置</span>
+              <select id="watermarkPosition">
+                <option value="bottom-right">右下</option>
+                <option value="bottom-left">左下</option>
+                <option value="top-right">右上</option>
+                <option value="top-left">左上</option>
+                <option value="center">居中</option>
+              </select>
+            </label>
           </div>
           <label class="watermark-opacity">
             <span>水印透明度</span>
             <input id="watermarkOpacity" type="range" min="0" max="100" step="1" value="100" />
             <strong id="watermarkOpacityValue">100%</strong>
+          </label>
+          <label class="watermark-opacity">
+            <span>Logo 大小</span>
+            <input id="watermarkScale" type="range" min="8" max="80" step="1" value="24" />
+            <strong id="watermarkScaleValue">24%</strong>
           </label>
           <div id="watermarkPreviewWrap" class="watermark-preview hidden">
             <img id="watermarkPreview" alt="当前水印预览" />
@@ -824,6 +855,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=202612031625"></script>
+  <script type="module" src="./app.js?v=202612040830"></script>
 </body>
 </html>
