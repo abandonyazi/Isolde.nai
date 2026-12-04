@@ -68,6 +68,7 @@ let galleryBatchMode = false;
 let selectedGalleryIds = new Set();
 let galleryPage = 1;
 let galleryPresetFilter = '';
+let galleryFilteredIds = [];
 let galleryBrowseMode = localStorage.getItem(GALLERY_BROWSE_MODE_KEY) === 'continuous' ? 'continuous' : 'paged';
 let galleryViewerItems = [];
 let galleryViewerIndex = -1;
@@ -4307,6 +4308,16 @@ function updateBatchDeleteButton(){
   if(!galleryBatchMode) els.batchDeleteGalleryBtn.textContent='批量删除';
   else if(!selectedGalleryIds.size) els.batchDeleteGalleryBtn.textContent='退出批量';
   else els.batchDeleteGalleryBtn.textContent=`删除已选（${selectedGalleryIds.size}）`;
+  updateSelectAllGalleryButton();
+}
+function updateSelectAllGalleryButton(){
+  if(!els.selectAllGalleryBtn) return;
+  const allSelected=galleryBatchMode
+    && galleryFilteredIds.length>0
+    && galleryFilteredIds.every(id=>selectedGalleryIds.has(id));
+  els.selectAllGalleryBtn.textContent=allSelected?'取消全选':'全选';
+  els.selectAllGalleryBtn.classList.toggle('is-all-selected',allSelected);
+  els.selectAllGalleryBtn.setAttribute('aria-pressed',allSelected?'true':'false');
 }
 function updateGalleryBrowseModeUi(){
   const paged=galleryBrowseMode==='paged';
@@ -4606,6 +4617,7 @@ async function renderGallery(){
     const filteredItems=galleryPresetFilter
       ? items.filter(item=>galleryItemPresetKey(item)===galleryPresetFilter)
       : items;
+    galleryFilteredIds=filteredItems.map(item=>item.id);
     const totalPages=Math.max(1,Math.ceil(filteredItems.length/GALLERY_PAGE_SIZE));
     galleryPage=Math.min(Math.max(1,galleryPage),totalPages);
     const start=(galleryPage-1)*GALLERY_PAGE_SIZE;
@@ -5293,15 +5305,17 @@ els.galleryContinuousModeBtn?.addEventListener('click',()=>setGalleryBrowseMode(
 els.selectAllGalleryBtn?.addEventListener('click',async()=>{
   if(!galleryBatchMode)return;
   try{
-    const items=await getGallery();
-    const filteredItems=galleryPresetFilter
-      ? items.filter(item=>galleryItemPresetKey(item)===galleryPresetFilter)
-      : items;
-    selectedGalleryIds=new Set(filteredItems.map(item=>item.id));
+    const allSelected=galleryFilteredIds.length>0
+      && galleryFilteredIds.every(id=>selectedGalleryIds.has(id));
+    if(allSelected){
+      galleryFilteredIds.forEach(id=>selectedGalleryIds.delete(id));
+    }else{
+      galleryFilteredIds.forEach(id=>selectedGalleryIds.add(id));
+    }
     await renderGallery();
   }catch(e){
     console.error(e);
-    showToast((e?.message||'全选失败').slice(0,160));
+    showToast((e?.message||'切换全选失败').slice(0,160));
   }
 });
 els.batchDeleteGalleryBtn?.addEventListener('click',()=>{
