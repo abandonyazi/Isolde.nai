@@ -106,6 +106,22 @@
   background:rgba(95,125,148,.12);
 }
 .isolde-media-tools button:disabled{opacity:.42;cursor:default}
+.isolde-media-tools .isolde-version-nav{
+  min-width:26px;
+  padding:5px 7px;
+  font-size:16px;
+  font-weight:650;
+}
+.isolde-media-tools .isolde-version-counter{
+  min-width:42px;
+  padding:0 7px;
+  font-size:10px;
+  line-height:28px;
+  text-align:center;
+  color:rgba(38,55,70,.72);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
 .mes_media_container{position:relative}
 
 .isolde-media-tools .isolde-delete{
