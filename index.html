@@ -180,11 +180,14 @@
         <div class="grid two">
           <label class="field">
             <span>模型</span>
-            <div class="password-row">
-              <input id="model" list="modelOptions" autocomplete="off" placeholder="从当前接口拉取，或手动输入 model id" />
-              <button id="refreshModelsBtn" type="button" class="chip">刷新</button>
+            <div class="model-picker">
+              <div class="model-picker-row">
+                <input id="model" autocomplete="off" placeholder="选择模型，或手动输入 model id" />
+                <button id="modelMenuBtn" type="button" class="chip" aria-expanded="false" aria-controls="modelMenu">选择</button>
+                <button id="refreshModelsBtn" type="button" class="chip">刷新</button>
+              </div>
+              <div id="modelMenu" class="model-menu hidden"></div>
             </div>
-            <datalist id="modelOptions"></datalist>
             <small id="modelStatus" class="subtle compact-note">模型列表会跟随当前接口地址读取，也可以直接手动填写。</small>
           </label>
           <label class="field">
@@ -669,8 +672,13 @@
           <div class="grid two">
             <label class="field">
               <span>模型</span>
-              <input id="presetModel" list="presetModelOptions" autocomplete="off" placeholder="选择已拉取模型，或手动输入 model id" />
-              <datalist id="presetModelOptions"></datalist>
+              <div class="model-picker">
+                <div class="model-picker-row model-picker-row-compact">
+                  <input id="presetModel" autocomplete="off" placeholder="选择模型，或手动输入 model id" />
+                  <button id="presetModelMenuBtn" type="button" class="chip" aria-expanded="false" aria-controls="presetModelMenu">选择</button>
+                </div>
+                <div id="presetModelMenu" class="model-menu hidden"></div>
+              </div>
             </label>
             <label class="field">
               <span>采样器</span>
