@@ -578,7 +578,7 @@ function loadState() {
   els.watermarkOpacity.value = String(Number.isFinite(Number(settings.watermarkOpacity)) ? Math.max(0,Math.min(100,Number(settings.watermarkOpacity))) : 100);
   els.watermarkOpacityValue.textContent = `${els.watermarkOpacity.value}%`;
   if (els.watermarkMode) els.watermarkMode.value = ['auto','overlay','logo'].includes(settings.watermarkMode) ? settings.watermarkMode : 'auto';
-  settings.watermarkLogoPositions = normalizeWatermarkLogoPositions(settings.watermarkLogoPositions, settings.watermarkPosition);
+  settings.watermarkLogoPositions = normalizeWatermarkLogoPositions(settings.watermarkLogoPositions);
   if (els.watermarkScale) els.watermarkScale.value = String(clampNumber(settings.watermarkScale,8,80,24));
   if (els.watermarkScaleValue) els.watermarkScaleValue.textContent = `${els.watermarkScale.value}%`;
   updateWatermarkModeUi();
@@ -609,8 +609,8 @@ function updateWatermarkModeUi(){
   els.watermarkLogoOptions?.classList.toggle('hidden',!isLogo);
 }
 
-function cloneWatermarkLogoPositions(value,legacy=''){
-  const normalized=normalizeWatermarkLogoPositions(value,legacy);
+function cloneWatermarkLogoPositions(value){
+  const normalized=normalizeWatermarkLogoPositions(value);
   return {
     portrait:{...normalized.portrait},
     square:{...normalized.square},
@@ -621,7 +621,7 @@ function layoutWatermarkPositionLogo(){
   const canvas=els.watermarkPositionCanvas;
   const logo=els.watermarkPositionLogo;
   if(!canvas||!logo||!watermarkPositionDraft)return;
-  const point=watermarkPositionDraft[watermarkPositionShape]||{x:.88,y:.88};
+  const point=watermarkPositionDraft[watermarkPositionShape]||{x:.5,y:.5};
   const rect=canvas.getBoundingClientRect();
   if(rect.width<=0||rect.height<=0)return;
   const scale=clampNumber(els.watermarkScale?.value ?? settings.watermarkScale,8,80,24)/100;
@@ -646,7 +646,7 @@ function openWatermarkPositionEditor(){
     showToast('先选择水印');
     return;
   }
-  watermarkPositionDraft=cloneWatermarkLogoPositions(settings.watermarkLogoPositions,settings.watermarkPosition);
+  watermarkPositionDraft=cloneWatermarkLogoPositions(settings.watermarkLogoPositions);
   watermarkPositionShape=watermarkShapeForDimensions(Number(els.width?.value)||1,Number(els.height?.value)||1);
   if(els.watermarkPositionLogo){
     els.watermarkPositionLogo.src=els.watermarkPreview?.src||watermarkPreviewUrl||'';
@@ -2855,30 +2855,19 @@ function resolveWatermarkMode(asset,sourceImage,markImage){
   const ratioDelta=Math.abs(Math.log(Math.max(.001,sourceRatio)/Math.max(.001,markRatio)));
   return alpha>.01&&ratioDelta<.28?'overlay':'logo';
 }
-function legacyWatermarkPoint(value){
-  const map={
-    'top-left':{x:.12,y:.12},
-    'top-right':{x:.88,y:.12},
-    'bottom-left':{x:.12,y:.88},
-    'bottom-right':{x:.88,y:.88},
-    center:{x:.5,y:.5},
-  };
-  return map[String(value||'')]||map['bottom-right'];
-}
-function normalizeWatermarkPoint(value,fallback={x:.88,y:.88}){
-  const source=value&&typeof value==='object'?value:fallback;
+function normalizeWatermarkPoint(value){
+  const source=value&&typeof value==='object'?value:{x:.5,y:.5};
   return {
-    x:clampNumber(source.x,.02,.98,fallback.x),
-    y:clampNumber(source.y,.02,.98,fallback.y),
+    x:clampNumber(source.x,.02,.98,.5),
+    y:clampNumber(source.y,.02,.98,.5),
   };
 }
-function normalizeWatermarkLogoPositions(value,legacy=''){
-  const fallback=legacyWatermarkPoint(legacy);
+function normalizeWatermarkLogoPositions(value){
   const source=value&&typeof value==='object'?value:{};
   return {
-    portrait:normalizeWatermarkPoint(source.portrait,fallback),
-    square:normalizeWatermarkPoint(source.square,fallback),
-    landscape:normalizeWatermarkPoint(source.landscape,fallback),
+    portrait:normalizeWatermarkPoint(source.portrait),
+    square:normalizeWatermarkPoint(source.square),
+    landscape:normalizeWatermarkPoint(source.landscape),
   };
 }
 function watermarkShapeForDimensions(width,height){
@@ -2896,7 +2885,7 @@ function watermarkLogoRect(canvas,mark){
   const height=Math.max(1,mark.naturalHeight*factor);
   const margin=Math.max(8,Math.round(Math.min(canvas.width,canvas.height)*.03));
   const shape=watermarkShapeForDimensions(canvas.width,canvas.height);
-  const positions=normalizeWatermarkLogoPositions(settings.watermarkLogoPositions,settings.watermarkPosition);
+  const positions=normalizeWatermarkLogoPositions(settings.watermarkLogoPositions);
   const point=positions[shape];
   const x=Math.min(canvas.width-width-margin,Math.max(margin,canvas.width*point.x-width/2));
   const y=Math.min(canvas.height-height-margin,Math.max(margin,canvas.height*point.y-height/2));
