@@ -842,6 +842,31 @@ function substituteContextText(context, value) {
   }
 }
 
+function collectTextLeaves(value, context, path = [], seen = new WeakSet()) {
+  const rows = [];
+  const visit = (node, nodePath) => {
+    if (typeof node === 'string') {
+      const text = substituteContextText(context, node);
+      if (text) rows.push((nodePath.length ? nodePath.join('.') + ': ' : '') + text);
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    if (seen.has(node)) return;
+    seen.add(node);
+
+    if (Array.isArray(node)) {
+      node.forEach((item, index) => visit(item, [...nodePath, String(index)]));
+      return;
+    }
+
+    for (const [key, item] of Object.entries(node)) {
+      visit(item, [...nodePath, key]);
+    }
+  };
+  visit(value, path);
+  return rows;
+}
+
 function currentCharacterCards(messageId) {
   const context = getContext();
   if (!context) return '';
@@ -872,16 +897,8 @@ function currentCharacterCards(messageId) {
     const isCurrent = currentId !== undefined && currentId !== null && currentId !== '' && String(index) === String(currentId);
     if (!isCurrent && (!name || !wantedNames.has(name))) return;
 
-    const fields = [
-      ['description', character.description],
-      ['personality', character.personality],
-      ['scenario', character.scenario],
-    ].map(([label, value]) => {
-      const text = substituteContextText(context, value);
-      return text ? label + ': ' + text : '';
-    }).filter(Boolean);
-
-    if (fields.length) blocks.push('Character card — ' + (name || ('#' + index)) + '\n' + fields.join('\n'));
+    const rows = collectTextLeaves(character, context);
+    if (rows.length) blocks.push('Character card — ' + (name || ('#' + index)) + '\n' + rows.join('\n'));
   });
 
   return blocks.join('\n\n');
@@ -911,20 +928,11 @@ function worldInfoScanText(messageId) {
     .filter(Boolean);
 }
 
-function collectWorldInfoChunks(result) {
+function collectWorldInfoChunks(result, context) {
   if (!result || typeof result !== 'object') return [];
-  const chunks = [];
-  const add = (value) => {
-    if (typeof value === 'string' && value.trim()) chunks.push(value.trim());
-  };
-  add(result.worldInfoBefore);
-  add(result.worldInfoAfter);
-  add(result.worldInfoString);
-  for (const item of Array.isArray(result.worldInfoDepth) ? result.worldInfoDepth : []) {
-    for (const entry of Array.isArray(item && item.entries) ? item.entries : []) add(entry);
-  }
-  for (const entry of Array.isArray(result.anBefore) ? result.anBefore : []) add(entry);
-  for (const entry of Array.isArray(result.anAfter) ? result.anAfter : []) add(entry);
+  const chunks = collectTextLeaves(result, context)
+    .map((row) => String(row || '').replace(/^[^:]+:\s*/, '').trim())
+    .filter(Boolean);
   return [...new Set(chunks)];
 }
 
@@ -933,8 +941,7 @@ async function currentWorldInfo(messageId) {
   if (!context || typeof context.getWorldInfoPrompt !== 'function') return '';
   try {
     const result = await context.getWorldInfoPrompt(worldInfoScanText(messageId), 1000000000, true);
-    return collectWorldInfoChunks(result)
-      .map((chunk) => substituteContextText(context, chunk))
+    return collectWorldInfoChunks(result, context)
       .filter(Boolean)
       .join('\n\n');
   } catch (error) {
