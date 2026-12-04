@@ -821,8 +821,7 @@ function conversationFor(messageId) {
       const speaker = message.name || (message.is_user ? (context && context.name1) || 'User' : (context && context.name2) || 'Character');
       return speaker + ': ' + String(message.mes || '').trim();
     })
-    .join('\n\n')
-    .slice(-18000);
+    .join('\n\n');
 }
 
 function latestParagraphs(messageId) {
@@ -885,14 +884,14 @@ function currentCharacterCards(messageId) {
     if (fields.length) blocks.push('Character card — ' + (name || ('#' + index)) + '\n' + fields.join('\n'));
   });
 
-  return blocks.join('\n\n').slice(0, 14000);
+  return blocks.join('\n\n');
 }
 
 function currentPersona() {
   const context = getContext();
   if (!context || typeof context.substituteParams !== 'function') return '';
   try {
-    return String(context.substituteParams('{{persona}}') || '').trim().slice(0, 6000);
+    return String(context.substituteParams('{{persona}}') || '').trim();
   } catch {
     return '';
   }
@@ -937,8 +936,7 @@ async function currentWorldInfo(messageId) {
     return collectWorldInfoChunks(result)
       .map((chunk) => substituteContextText(context, chunk))
       .filter(Boolean)
-      .join('\n\n')
-      .slice(0, 14000);
+      .join('\n\n');
   } catch (error) {
     console.warn('[Isolde.nai] world info unavailable', error);
     return '';
@@ -1004,7 +1002,7 @@ function isNamedMainCharacter(character) {
   const name = String(character.name || '').trim();
   const appearance = String(character.appearance || '').trim();
   if (!name || !appearance) return false;
-  return !/^(?:npc|extra|passerby|stranger|guard|soldier|clerk|waiter|waitress|doctor|nurse|teacher|student|customer|crowd|路人|路人甲|路人乙|陌生人|守卫|士兵|店员|服务员|医生|护士|老师|学生|顾客|群众|男路人|女路人)$/i.test(name);
+  return Boolean(name && appearance);
 }
 
 async function persistNewNamedMainAnchors(scenes, anchorEntries) {
@@ -1103,7 +1101,6 @@ function directorPrompt(messageId, force, anchorEntries = [], sourceContext = {}
     '- For a visible character with no matching library entry, leave anchor empty. Put stable physical traits only in appearance, and put current clothing, expression, pose, action, body response, and props only in prompt.',
     '- Set is_main_character=true only for a named principal or recurring story character whose stable identity and appearance are supported by the supplied character card, persona, activated world info, or story context. The plugin will save that appearance into the character library automatically.',
     '- Set is_main_character=false for one-off, background, generic-role, unnamed, or passerby NPCs. They remain temporary even when enough visible detail exists to draw them.',
-    '- Never promote a generic role label such as guard, clerk, doctor, stranger, or passerby into a permanent character. A proper stable story name is required.',
     '- Resolve names, nicknames, titles, pronouns, and indirect references from context instead of requiring literal name matches.',
     '- If two possible identities remain genuinely ambiguous, prefer the interpretation best supported by the immediate scene and earlier context; do not merge two characters into one.',
     '- Preserve explicit visual details from the conversation. Fixed anchor appearance is injected later by the plugin and should not be duplicated in your output.',
