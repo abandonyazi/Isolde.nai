@@ -22,7 +22,7 @@ const els = {
   scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'),
   qualityTags: $('qualityTags'), qualityPosition: $('qualityPosition'),
   assembledPrompt: $('assembledPrompt'), assembledNegative: $('assembledNegative'),
-  aspect: $('aspect'), model: $('model'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
+  aspect: $('aspect'), model: $('model'), modelOptions: $('modelOptions'), refreshModelsBtn: $('refreshModelsBtn'), modelStatus: $('modelStatus'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
   clearWorkbenchBtn: $('clearWorkbenchBtn'), randomSeedBtn: $('randomSeedBtn'), jumpAnchorsBtn: $('jumpAnchorsBtn'),
   quickWordsBtn: $('quickWordsBtn'), quickWordsMenu: $('quickWordsMenu'), quickWordsDialog: $('quickWordsDialog'),
   quickWordForm: $('quickWordForm'), quickWordId: $('quickWordId'), quickWordFormCategorySelect: $('quickWordFormCategorySelect'), quickWordName: $('quickWordName'), quickWordPrompt: $('quickWordPrompt'), quickWordList: $('quickWordList'), cancelQuickWordEditBtn: $('cancelQuickWordEditBtn'), saveQuickWordBtn: $('saveQuickWordBtn'),
@@ -32,7 +32,7 @@ const els = {
   insertAnchorPromptsBtn: $('insertAnchorPromptsBtn'), insertAnchorMenu: $('insertAnchorMenu'),
   generateBtn: $('generateBtn'), generateLabel: $('generateLabel'), generateSpinner: $('generateSpinner'),
   emptyResult: $('emptyResult'), resultWrap: $('resultWrap'), resultImage: $('resultImage'), deleteResultBtn: $('deleteResultBtn'), saveLink: $('saveLink'), saveWatermarkedBtn: $('saveWatermarkedBtn'), regenBtn: $('regenBtn'), newSeedBtn: $('newSeedBtn'),
-  presetList: $('presetList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), importChatu8Btn: $('importChatu8Btn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
+  presetList: $('presetList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), importChatu8Btn: $('importChatu8Btn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetModelOptions: $('presetModelOptions'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
   defaultPromptDialog: $('defaultPromptDialog'), defaultPromptPositive: $('defaultPromptPositive'), defaultPromptNegative: $('defaultPromptNegative'), saveDefaultPromptBtn: $('saveDefaultPromptBtn'),
   naiInspectDialog: $('naiInspectDialog'), naiInspectFile: $('naiInspectFile'), chooseNaiInspectBtn: $('chooseNaiInspectBtn'), replaceNaiInspectBtn: $('replaceNaiInspectBtn'), naiInspectEmpty: $('naiInspectEmpty'), naiInspectResult: $('naiInspectResult'), naiInspectPreview: $('naiInspectPreview'), naiInspectFileName: $('naiInspectFileName'), naiInspectSource: $('naiInspectSource'), naiInspectPresetName: $('naiInspectPresetName'), naiInspectArtist: $('naiInspectArtist'), naiInspectPositive: $('naiInspectPositive'), naiInspectNegative: $('naiInspectNegative'), naiInspectParams: $('naiInspectParams'), naiInspectUseAsCover: $('naiInspectUseAsCover'), addInspectedPresetBtn: $('addInspectedPresetBtn'),
   anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorOutfitList: $('anchorOutfitList'),
@@ -56,6 +56,8 @@ let presets = [];
 let defaultPrompts = { positive:'', negative:'' };
 let anchors = [];
 let apiPresets = [];
+let availableModels = [];
+let modelFetchSerial = 0;
 let quickWords = [];
 let quickWordCategories = [];
 let quickWordsActiveCategory = '';
@@ -366,6 +368,108 @@ function naiFeatureBase(raw) {
     .replace(/\/+$/,'');
   return base;
 }
+function modelIdFromEntry(item) {
+  if (typeof item === 'string' || typeof item === 'number') return String(item).trim();
+  if (!item || typeof item !== 'object') return '';
+  const value = item.id ?? item.model ?? item.model_id ?? item.modelId ?? item.value ?? item.name;
+  return value === undefined || value === null ? '' : String(value).trim();
+}
+function extractModelIds(payload) {
+  const roots = [];
+  if (Array.isArray(payload)) roots.push(payload);
+  else if (payload && typeof payload === 'object') {
+    for (const key of ['data','models','items','results','result','available_models','availableModels']) {
+      if (Array.isArray(payload[key])) roots.push(payload[key]);
+    }
+  }
+  const ids = [];
+  const seen = new Set();
+  for (const root of roots) {
+    for (const item of root) {
+      const id = modelIdFromEntry(item);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+function renderModelOptions(models = availableModels) {
+  availableModels = Array.isArray(models) ? [...models] : [];
+  for (const list of [els.modelOptions, els.presetModelOptions]) {
+    if (!list) continue;
+    list.replaceChildren();
+    for (const id of availableModels) {
+      const option = document.createElement('option');
+      option.value = id;
+      list.appendChild(option);
+    }
+  }
+}
+function modelListEndpoints(raw) {
+  const base = naiFeatureBase(raw);
+  return [...new Set([
+    base + '/v1/models',
+    base + '/models',
+    base + '/api/models',
+  ])];
+}
+async function refreshModels({notify=false}={}) {
+  const serial = ++modelFetchSerial;
+  let endpoint;
+  try {
+    endpoint = normalizeBase(els.endpoint.value || OFFICIAL_BASE);
+  } catch (error) {
+    if (els.modelStatus) els.modelStatus.textContent = error?.message || '接口地址无效';
+    if (notify) showToast(error?.message || '接口地址无效');
+    return [];
+  }
+  const key = els.apiKey.value.trim() || loadSavedToken();
+  renderModelOptions([]);
+  if (els.modelStatus) els.modelStatus.textContent = '正在从当前接口读取模型…';
+  const failures = [];
+  for (const url of modelListEndpoints(endpoint)) {
+    try {
+      const headers = {Accept:'application/json'};
+      if (key) headers.Authorization = 'Bearer ' + key;
+      const response = await fetch(url,{method:'GET',headers});
+      const raw = await response.text();
+      if (!response.ok) {
+        failures.push(response.status + ' ' + url);
+        continue;
+      }
+      let payload;
+      try { payload = JSON.parse(raw); }
+      catch {
+        failures.push('非 JSON ' + url);
+        continue;
+      }
+      const models = extractModelIds(payload);
+      if (!models.length) {
+        failures.push('空列表 ' + url);
+        continue;
+      }
+      if (serial !== modelFetchSerial) return [];
+      renderModelOptions(models);
+      if (!String(els.model.value || '').trim()) els.model.value = models[0];
+      if (!String(els.presetModel.value || '').trim()) els.presetModel.value = els.model.value || models[0];
+      if (els.modelStatus) els.modelStatus.textContent = '已从当前接口拉取 ' + models.length + ' 个模型';
+      updateReferenceModelHint();
+      updateGuidanceRescaleUi();
+      if (notify) showToast('已拉取 ' + models.length + ' 个模型');
+      return models;
+    } catch (error) {
+      failures.push((error?.message || String(error)) + ' ' + url);
+    }
+  }
+  if (serial !== modelFetchSerial) return [];
+  renderModelOptions([]);
+  if (els.modelStatus) els.modelStatus.textContent = '当前接口没有返回可读取的模型列表，可直接手动填写 model id';
+  if (notify) showToast('没有拉到模型列表，可以直接手动填写 model id');
+  if (failures.length) console.warn('[Isolde.nai] model list unavailable', failures);
+  return [];
+}
+
 function updateEndpointUi() {
   if (els.apiFormat.value === 'nai' && !els.endpoint.value.trim()) els.endpoint.value = OFFICIAL_BASE;
 }
@@ -402,10 +506,10 @@ function saveCurrentApiPreset() {
   const token = els.rememberKey.checked ? (els.apiKey.value.trim() || loadSavedToken()) : '';
   let item = apiPresets.find(p => normalizeBase(p.endpoint||'') === endpoint);
   if (!item) {
-    item = { id: uid('api'), apiFormat, endpoint, token, rememberKey: els.rememberKey.checked, updatedAt: Date.now() };
+    item = { id: uid('api'), apiFormat, endpoint, token, model: String(els.model.value||'').trim(), rememberKey: els.rememberKey.checked, updatedAt: Date.now() };
     apiPresets.unshift(item);
   } else {
-    Object.assign(item, { token, rememberKey: els.rememberKey.checked, updatedAt: Date.now() });
+    Object.assign(item, { token, model: String(els.model.value||'').trim(), rememberKey: els.rememberKey.checked, updatedAt: Date.now() });
   }
   saveJson(API_PRESETS_KEY, apiPresets);
   settings.apiPresetId = item.id;
@@ -422,6 +526,7 @@ function applyApiPreset(id) {
   els.endpoint.value = normalizeBase(item.endpoint || OFFICIAL_BASE);
   els.rememberKey.checked = item.rememberKey !== false;
   els.apiKey.value = item.token || '';
+  if (String(item.model||'').trim()) els.model.value = String(item.model).trim();
   if (els.rememberKey.checked && item.token) localStorage.setItem(TOKEN_KEY, item.token);
   else clearSavedToken();
   settings.apiPresetId = item.id;
@@ -431,6 +536,7 @@ function applyApiPreset(id) {
   els.settingsStatus.textContent = `已切换到 ${apiPresetLabel(item)}`;
   setConnectionState(item.token ? 'ready' : '', item.token ? 'API 预设已载入' : 'API 预设已载入 · 等待 Token');
   renderApiPresets();
+  void refreshModels({notify:false});
 }
 function openRenameApiPreset() {
   const id = els.apiPresetSelect?.value;
@@ -794,7 +900,7 @@ function saveSettings() {
     apiFormat: 'nai',
     endpoint: normalizeBase(els.endpoint.value.trim() || OFFICIAL_BASE),
     rememberKey: els.rememberKey.checked,
-    model: els.model.value, sampler: els.sampler.value,
+    model: String(els.model.value||'').trim(), sampler: els.sampler.value,
     width: Number(els.width.value), height: Number(els.height.value),
     steps: Number(els.steps.value), cfg: Number(els.cfg.value), guidanceRescale: Number(els.guidanceRescale.value),
     qualityTags: els.qualityTags.value.trim(),
@@ -1731,7 +1837,7 @@ function selectHasValue(select,value){
 function applyPresetGenerationSettings(preset) {
   if(!preset?.generation||typeof preset.generation!=='object')return false;
   const generation=normalizedPresetGeneration(preset.generation);
-  if(selectHasValue(els.model,generation.model))els.model.value=generation.model;
+  els.model.value=generation.model;
   if(selectHasValue(els.sampler,generation.sampler))els.sampler.value=generation.sampler;
   els.steps.value=String(generation.steps);
   els.cfg.value=String(generation.cfg);
@@ -1760,7 +1866,7 @@ function presetGenerationFromEditor() {
 }
 function fillPresetGenerationEditor(preset=null) {
   const generation=normalizedPresetGeneration(preset?.generation);
-  if(selectHasValue(els.presetModel,generation.model))els.presetModel.value=generation.model;
+  els.presetModel.value=generation.model;
   if(selectHasValue(els.presetSampler,generation.sampler))els.presetSampler.value=generation.sampler;
   els.presetSteps.value=String(generation.steps);
   els.presetCfg.value=String(generation.cfg);
