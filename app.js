@@ -2784,7 +2784,7 @@ function openDb(){
     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
   });
 }
-async function getWatermarkAsset(){
+async function legacyWatermarkAsset(){
   const db=await openDb();
   const item=await new Promise((resolve,reject)=>{
     const tx=db.transaction('assets','readonly');
@@ -2795,33 +2795,77 @@ async function getWatermarkAsset(){
   db.close();
   return item;
 }
-async function saveWatermarkAsset(file){
-  const db=await openDb();
-  await new Promise((resolve,reject)=>{
-    const tx=db.transaction('assets','readwrite');
-    tx.objectStore('assets').put({key:'watermark',blob:file,name:file.name||'watermark',type:file.type||'',updatedAt:Date.now()});
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+async function migrateLegacyWatermark(){
+  const legacy=await legacyWatermarkAsset();
+  if(!legacy?.blob)return false;
+  const key='watermark:'+uid('wm');
+  await putLocalAsset(key,legacy.blob,{
+    name:legacy.name||legacy.blob?.name||'旧水印',
+    type:legacy.type||legacy.blob?.type||'',
+    migratedFrom:'watermark'
   });
-  db.close();
+  await removeLocalAsset('watermark');
+  settings.watermarkAssetKey=key;
+  saveJson(SETTINGS_KEY,settings);
+  return true;
 }
-async function deleteWatermarkAsset(){
-  const db=await openDb();
-  await new Promise((resolve,reject)=>{
-    const tx=db.transaction('assets','readwrite');
-    tx.objectStore('assets').delete('watermark');
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+async function listWatermarkAssets(){
+  let items=await listLocalAssets('watermark:');
+  if(!items.length&&await migrateLegacyWatermark())items=await listLocalAssets('watermark:');
+  return items;
+}
+async function getWatermarkAsset(){
+  const items=await listWatermarkAssets();
+  if(!items.length){
+    settings.watermarkAssetKey='';
+    return null;
+  }
+  const key=String(settings.watermarkAssetKey||'');
+  const selected=items.find(item=>item.key===key)||items[0];
+  if(settings.watermarkAssetKey!==selected.key){
+    settings.watermarkAssetKey=selected.key;
+    saveJson(SETTINGS_KEY,settings);
+  }
+  return selected;
+}
+async function saveWatermarkAsset(file){
+  const key='watermark:'+uid('wm');
+  await putLocalAsset(key,file,{
+    name:file.name||'watermark',
+    type:file.type||'',
+    createdAt:Date.now()
   });
-  db.close();
+  settings.watermarkAssetKey=key;
+  saveJson(SETTINGS_KEY,settings);
+  return key;
+}
+async function deleteWatermarkAsset(key=String(settings.watermarkAssetKey||'')){
+  if(key)await removeLocalAsset(key);
+  const items=await listWatermarkAssets();
+  settings.watermarkAssetKey=items[0]?.key||'';
+  saveJson(SETTINGS_KEY,settings);
 }
 async function refreshWatermarkUi(){
+  const items=await listWatermarkAssets();
+  if(els.watermarkPresetSelect){
+    els.watermarkPresetSelect.innerHTML='<option value="">未选择水印</option>';
+    for(const item of items){
+      const option=document.createElement('option');
+      option.value=item.key;
+      option.textContent=item.name||'未命名水印';
+      els.watermarkPresetSelect.appendChild(option);
+    }
+  }
   currentWatermarkAsset=await getWatermarkAsset();
+  if(els.watermarkPresetSelect)els.watermarkPresetSelect.value=currentWatermarkAsset?.key||'';
   if(watermarkPreviewUrl){URL.revokeObjectURL(watermarkPreviewUrl);watermarkPreviewUrl=null;}
   const has=Boolean(currentWatermarkAsset?.blob);
   els.removeWatermarkBtn.disabled=!has;
   if(has){
     watermarkPreviewUrl=URL.createObjectURL(currentWatermarkAsset.blob);
     els.watermarkPreview.src=watermarkPreviewUrl;
-    els.watermarkStatus.textContent=currentWatermarkAsset.name||'已设置自定义水印';
+    const type=String(currentWatermarkAsset.type||currentWatermarkAsset.blob.type||'').replace('image/','').toUpperCase();
+    els.watermarkStatus.textContent=[currentWatermarkAsset.name||'已设置自定义水印',type].filter(Boolean).join(' · ');
     els.watermarkPreviewWrap.classList.remove('hidden');
   }else{
     els.watermarkPreview.removeAttribute('src');
