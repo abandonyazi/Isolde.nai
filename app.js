@@ -35,7 +35,7 @@ const els = {
   presetList: $('presetList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), importChatu8Btn: $('importChatu8Btn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
   defaultPromptDialog: $('defaultPromptDialog'), defaultPromptPositive: $('defaultPromptPositive'), defaultPromptNegative: $('defaultPromptNegative'), saveDefaultPromptBtn: $('saveDefaultPromptBtn'),
   naiInspectDialog: $('naiInspectDialog'), naiInspectFile: $('naiInspectFile'), chooseNaiInspectBtn: $('chooseNaiInspectBtn'), replaceNaiInspectBtn: $('replaceNaiInspectBtn'), naiInspectEmpty: $('naiInspectEmpty'), naiInspectResult: $('naiInspectResult'), naiInspectPreview: $('naiInspectPreview'), naiInspectFileName: $('naiInspectFileName'), naiInspectSource: $('naiInspectSource'), naiInspectPresetName: $('naiInspectPresetName'), naiInspectArtist: $('naiInspectArtist'), naiInspectPositive: $('naiInspectPositive'), naiInspectNegative: $('naiInspectNegative'), naiInspectParams: $('naiInspectParams'), naiInspectUseAsCover: $('naiInspectUseAsCover'), addInspectedPresetBtn: $('addInspectedPresetBtn'),
-  anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorAliases: $('anchorAliases'), anchorPrompt: $('anchorPrompt'), anchorOutfitList: $('anchorOutfitList'),
+  anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorOutfitList: $('anchorOutfitList'),
   outfitDialog: $('outfitDialog'), outfitForm: $('outfitForm'), outfitName: $('outfitName'), outfitPrompt: $('outfitPrompt'), outfitCharacterList: $('outfitCharacterList'), saveOutfitBtn: $('saveOutfitBtn'),
   workbenchOutfitPicker: $('workbenchOutfitPicker'),
   galleryGrid: $('galleryGrid'), galleryCount: $('galleryCount'), galleryPresetFilter: $('galleryPresetFilter'), galleryPagination: $('galleryPagination'), clearGalleryBtn: $('clearGalleryBtn'), batchDeleteGalleryBtn: $('batchDeleteGalleryBtn'),
@@ -1971,7 +1971,7 @@ function renderAnchorOutfitEditor(anchor) {
 }
 function openAnchorEditor(a=null) {
   els.anchorDialogTitle.textContent=a?'编辑角色':'新增角色';
-  els.anchorId.value=a?.id||''; els.anchorName.value=a?.name||''; els.anchorAliases.value=Array.isArray(a?.aliases)?a.aliases.join(', '):''; els.anchorPrompt.value=a?.prompt||'';
+  els.anchorId.value=a?.id||''; els.anchorName.value=a?.name||''; els.anchorPrompt.value=a?.prompt||'';
   renderAnchorOutfitEditor(a);
   els.anchorDialog.showModal();
 }
@@ -2330,7 +2330,7 @@ function findSavedAnchor(...values){
   const wanted=values.map(normalizeAnchorIdentity).filter(Boolean);
   if(!wanted.length)return null;
   for(const item of anchors){
-    const names=[item?.name,...(Array.isArray(item?.aliases)?item.aliases:[])].map(normalizeAnchorIdentity).filter(Boolean);
+    const names=[item?.name].map(normalizeAnchorIdentity).filter(Boolean);
     if(wanted.some(value=>names.includes(value)))return item;
   }
   return null;
@@ -4825,8 +4825,7 @@ els.saveAnchorBtn.addEventListener('click',()=>{
   const name=els.anchorName.value.trim();if(!name){els.anchorName.focus();return;}
   try{
     const id=els.anchorId.value||uid('anchor');
-    const aliases=[...new Set(String(els.anchorAliases?.value||'').split(/[,，;；\n]+/).map(value=>value.trim()).filter(value=>value&&value!==name))];
-    const item={id,name,aliases,prompt:els.anchorPrompt.value.trim(),updatedAt:Date.now()};
+    const item={id,name,prompt:els.anchorPrompt.value.trim(),updatedAt:Date.now()};
     const idx=anchors.findIndex(a=>a.id===id);if(idx>=0)anchors[idx]={...anchors[idx],...item};else anchors.unshift(item);
     saveJson(ANCHORS_KEY,anchors);els.anchorDialog.close();
     renderAnchors();updateAssembly();showToast('角色锚点已保存');
@@ -5079,8 +5078,7 @@ window.addEventListener('message',async(event)=>{
       ok:true,
       anchors:anchors.map((item)=>({
         id:item.id,
-        name:String(item.name||'').trim(),
-        aliases:Array.isArray(item.aliases)?item.aliases.map(value=>String(value||'').trim()).filter(Boolean):[]
+        name:String(item.name||'').trim()
       })).filter((item)=>item.name)
     },event.origin);
     return;
