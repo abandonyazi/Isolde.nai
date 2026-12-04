@@ -1778,3 +1778,13 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
   .gallery-browse-btn{min-width:46px;padding:0 9px}
   .gallery-filter-field{width:min(58vw,220px)}
 }
+
+
+/* v74: reversible gallery select-all state */
+.gallery-select-all{
+  transition:color .16s ease, opacity .16s ease, background-color .16s ease;
+}
+.gallery-select-all.is-all-selected{
+  color:var(--muted) !important;
+  opacity:.58;
+}
