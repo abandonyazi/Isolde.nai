@@ -101,6 +101,15 @@
   box-shadow:0 6px 18px rgba(14,28,40,.14);
   backdrop-filter:blur(16px) saturate(1.15);
   -webkit-backdrop-filter:blur(16px) saturate(1.15);
+  opacity:0;
+  pointer-events:none;
+  transform:translateY(calc(100% + 18px));
+  transition:transform .22s ease,opacity .18s ease;
+}
+.isolde-tools-open .isolde-media-tools{
+  opacity:.96;
+  pointer-events:auto;
+  transform:translateY(0);
 }
 .isolde-media-tools button{
   min-height:28px;
@@ -161,7 +170,7 @@
   margin:0;
   justify-self:stretch;
   position:relative;
-  overflow:visible !important;
+  overflow:hidden !important;
   border-radius:12px;
 }
 .isolde-inline-media-slot .isolde-inline-image > a{
@@ -183,7 +192,6 @@
   object-fit:contain !important;
 }
 .isolde-inline-media-slot .isolde-media-tools{
-  opacity:.94;
   max-width:calc(100% - 16px);
   flex-wrap:wrap;
 }
@@ -245,7 +253,6 @@
   border-radius:14px;
 }
 .isolde-generation-placeholder.is-ready .isolde-media-tools{
-  opacity:.96;
   max-width:calc(100% - 16px);
   flex-wrap:wrap;
 }
