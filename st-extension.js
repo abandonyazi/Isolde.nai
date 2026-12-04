@@ -874,13 +874,10 @@ globalThis.IsoldeNaiHost = {
 
 function formatAnchorLibrary(anchorEntries) {
   const entries = Array.isArray(anchorEntries) ? anchorEntries : [];
-  const lines = entries.map((item) => {
-    const name=String((item&&item.name)||'').trim();
-    if(!name)return '';
-    const aliases=Array.isArray(item?.aliases)?item.aliases.map(value=>String(value||'').trim()).filter(Boolean):[];
-    return '- '+name+(aliases.length?' (aliases: '+aliases.join(', ')+')':'');
-  }).filter(Boolean);
-  return lines.length ? lines.join('\n') : '(empty)';
+  const names = entries
+    .map((item) => String((item && item.name) || '').trim())
+    .filter(Boolean);
+  return names.length ? names.map((name) => '- ' + name).join('\n') : '(empty)';
 }
 
 function cleanSceneCharacters(value) {
