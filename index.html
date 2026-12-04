@@ -509,16 +509,10 @@
             <strong id="watermarkOpacityValue">100%</strong>
           </label>
           <div id="watermarkLogoOptions" class="watermark-logo-options hidden">
-            <label class="field compact-field">
+            <div class="field compact-field">
               <span>位置</span>
-              <select id="watermarkPosition">
-                <option value="bottom-right">右下</option>
-                <option value="bottom-left">左下</option>
-                <option value="top-right">右上</option>
-                <option value="top-left">左上</option>
-                <option value="center">居中</option>
-              </select>
-            </label>
+              <button id="watermarkPositionBtn" class="secondary-btn watermark-position-btn" type="button">拖动设置</button>
+            </div>
             <label class="watermark-opacity">
               <span>大小</span>
               <input id="watermarkScale" type="range" min="8" max="80" step="1" value="24" />
@@ -835,6 +829,29 @@
   </dialog>
 
 
+  <dialog id="watermarkPositionDialog" class="modal watermark-position-dialog">
+    <div class="modal-panel watermark-position-panel">
+      <div class="modal-head">
+        <h2>Logo 位置</h2>
+        <button class="icon-btn" type="button" data-close="watermarkPositionDialog" aria-label="关闭">×</button>
+      </div>
+      <div class="watermark-position-tabs" role="tablist" aria-label="图片比例">
+        <button type="button" data-watermark-shape="portrait">竖图</button>
+        <button type="button" data-watermark-shape="square">方图</button>
+        <button type="button" data-watermark-shape="landscape">横图</button>
+      </div>
+      <div id="watermarkPositionStage" class="watermark-position-stage" data-shape="portrait">
+        <div id="watermarkPositionCanvas" class="watermark-position-canvas">
+          <img id="watermarkPositionLogo" alt="Logo" draggable="false" />
+        </div>
+      </div>
+      <div class="settings-actions">
+        <button class="secondary-btn" type="button" data-close="watermarkPositionDialog">取消</button>
+        <button id="saveWatermarkPositionBtn" class="primary-btn" type="button">保存位置</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="galleryViewer" class="gallery-viewer" aria-hidden="true" role="dialog" aria-modal="true" aria-label="图库大图预览">
     <div class="gallery-viewer-top">
       <div>
@@ -853,6 +870,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=202612040950"></script>
+  <script type="module" src="./app.js?v=202612041010"></script>
 </body>
 </html>
