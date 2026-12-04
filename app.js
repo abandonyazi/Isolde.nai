@@ -3076,10 +3076,12 @@ function inspectWatermarkPixels(image){
     const data=ctx.getImageData(0,0,width,height).data;
     let visible=0;
     let translucent=0;
+    let hasTransparency=false;
     let minX=width,minY=height,maxX=-1,maxY=-1;
     for(let y=0;y<height;y++){
       for(let x=0;x<width;x++){
         const alpha=data[(y*width+x)*4+3];
+        if(alpha<255)hasTransparency=true;
         if(alpha<245)translucent++;
         if(alpha>12){
           visible++;
@@ -3089,7 +3091,7 @@ function inspectWatermarkPixels(image){
       }
     }
     const total=Math.max(1,width*height);
-    if(!visible)return {transparentRatio:translucent/total,spanX:0,spanY:0,touchesEdges:0};
+    if(!visible)return {hasTransparency,transparentRatio:translucent/total,spanX:0,spanY:0,touchesEdges:0};
     const spanX=(maxX-minX+1)/width;
     const spanY=(maxY-minY+1)/height;
     const edge=.08;
@@ -3098,7 +3100,7 @@ function inspectWatermarkPixels(image){
     if((width-1-maxX)/width<=edge)touchesEdges++;
     if(minY/height<=edge)touchesEdges++;
     if((height-1-maxY)/height<=edge)touchesEdges++;
-    return {transparentRatio:translucent/total,spanX,spanY,touchesEdges};
+    return {hasTransparency,transparentRatio:translucent/total,spanX,spanY,touchesEdges};
   }catch{return null;}
 }
 function classifyWatermarkAsset(asset,image){
@@ -3109,6 +3111,29 @@ function classifyWatermarkAsset(asset,image){
   const spreadsAcrossCanvas=info.spanX>=.78&&info.spanY>=.78&&info.touchesEdges>=3;
   return spreadsAcrossCanvas?'overlay':'logo';
 }
+async function inspectWatermarkTransparency(file){
+  const mime=String(file?.type||'').toLowerCase();
+  if(mime==='image/jpeg'||mime==='image/jpg')return false;
+  if(!(file instanceof Blob))return null;
+  const url=URL.createObjectURL(file);
+  try{
+    const image=await loadCanvasImage(url);
+    const info=inspectWatermarkPixels(image);
+    return info ? info.hasTransparency === true : null;
+  }catch(error){
+    console.warn('[Isolde.nai] watermark transparency check failed',error);
+    return null;
+  }finally{
+    URL.revokeObjectURL(url);
+  }
+}
+async function commitWatermarkUpload(file){
+  await saveWatermarkAsset(file);
+  await refreshWatermarkUi();
+  saveSettings();
+  showToast('已新增水印方案');
+}
+
 async function detectWatermarkAssetMode(asset){
   if(!asset?.blob)return 'logo';
   const mime=String(asset.type||asset.blob.type||'').toLowerCase();
@@ -5365,10 +5390,20 @@ els.watermarkFile?.addEventListener('change',async()=>{
   if(!allowed.has(file.type)){showToast('请选择 PNG、JPG、WebP 或 SVG 水印');els.watermarkFile.value='';return;}
   if(file.size>10*1024*1024){showToast('水印文件请控制在 10MB 以内');els.watermarkFile.value='';return;}
   try{
-    await saveWatermarkAsset(file);
-    await refreshWatermarkUi();
-    saveSettings();
-    showToast('已新增水印方案');
+    const transparency=await inspectWatermarkTransparency(file);
+    if(transparency===true){
+      await commitWatermarkUpload(file);
+      return;
+    }
+    const uncertain=transparency===null;
+    requestDeleteConfirmation({
+      title:uncertain?'无法确认透明背景':'这张水印不是透明底',
+      message:uncertain
+        ? '没有成功读取这张图片的透明信息。仍然上传的话，水印可能会遮住原图。'
+        : '这张图片没有检测到透明区域，作为水印可能会遮住原图。仍然上传吗？',
+      confirmText:'仍然上传',
+      action:async()=>{await commitWatermarkUpload(file);}
+    });
   }catch(e){
     console.error(e);
     showToast('水印保存失败');
