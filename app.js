@@ -2721,9 +2721,55 @@ function loadCanvasImage(src){
     image.src=src;
   });
 }
+function watermarkTransparencyRatio(image){
+  const max=96;
+  const ratio=Math.min(1,max/Math.max(image.naturalWidth||1,image.naturalHeight||1));
+  const width=Math.max(1,Math.round((image.naturalWidth||1)*ratio));
+  const height=Math.max(1,Math.round((image.naturalHeight||1)*ratio));
+  const canvas=document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  if(!ctx)return 0;
+  ctx.clearRect(0,0,width,height);
+  ctx.drawImage(image,0,0,width,height);
+  try{
+    const data=ctx.getImageData(0,0,width,height).data;
+    let transparent=0;
+    for(let i=3;i<data.length;i+=4)if(data[i]<245)transparent++;
+    return transparent/Math.max(1,data.length/4);
+  }catch{return 0;}
+}
+function resolveWatermarkMode(asset,sourceImage,markImage){
+  const explicit=els.watermarkMode?.value||settings.watermarkMode||'auto';
+  if(explicit==='overlay'||explicit==='logo')return explicit;
+  const mime=String(asset?.type||asset?.blob?.type||'').toLowerCase();
+  if(mime==='image/jpeg'||mime==='image/jpg')return 'logo';
+  const alpha=watermarkTransparencyRatio(markImage);
+  const sourceRatio=(sourceImage.naturalWidth||1)/(sourceImage.naturalHeight||1);
+  const markRatio=(markImage.naturalWidth||1)/(markImage.naturalHeight||1);
+  const ratioDelta=Math.abs(Math.log(Math.max(.001,sourceRatio)/Math.max(.001,markRatio)));
+  return alpha>.01&&ratioDelta<.28?'overlay':'logo';
+}
+function watermarkLogoRect(canvas,mark){
+  const scale=clampNumber(els.watermarkScale?.value ?? settings.watermarkScale,8,80,24)/100;
+  const maxWidth=canvas.width*scale;
+  const maxHeight=canvas.height*scale;
+  const factor=Math.min(maxWidth/Math.max(1,mark.naturalWidth),maxHeight/Math.max(1,mark.naturalHeight));
+  const width=Math.max(1,mark.naturalWidth*factor);
+  const height=Math.max(1,mark.naturalHeight*factor);
+  const margin=Math.max(8,Math.round(Math.min(canvas.width,canvas.height)*.03));
+  const pos=els.watermarkPosition?.value||settings.watermarkPosition||'bottom-right';
+  let x=canvas.width-width-margin;
+  let y=canvas.height-height-margin;
+  if(pos==='bottom-left')x=margin;
+  else if(pos==='top-right')y=margin;
+  else if(pos==='top-left'){x=margin;y=margin;}
+  else if(pos==='center'){x=(canvas.width-width)/2;y=(canvas.height-height)/2;}
+  return {x,y,width,height};
+}
 async function addCustomWatermark(source){
   const asset=currentWatermarkAsset||await getWatermarkAsset();
-  if(!asset?.blob) throw new Error('先在设置里上传水印');
+  if(!asset?.blob) throw new Error('先在设置里选择水印');
   const sourceUrl=URL.createObjectURL(source);
   const watermarkUrl=URL.createObjectURL(asset.blob);
   try{
@@ -2734,13 +2780,21 @@ async function addCustomWatermark(source){
     if(!ctx) throw new Error('浏览器无法生成水印版');
     ctx.drawImage(image,0,0);
 
-    const w=canvas.width,h=canvas.height;
     ctx.save();
-    ctx.globalAlpha=Math.max(0,Math.min(1,Number(els.watermarkOpacity?.value ?? 100)/100));
-    ctx.drawImage(mark,0,0,w,h);
+    ctx.globalAlpha=Math.max(0,Math.min(1,Number(els.watermarkOpacity?.value ?? settings.watermarkOpacity ?? 100)/100));
+    const mode=resolveWatermarkMode(asset,image,mark);
+    if(mode==='overlay'){
+      ctx.drawImage(mark,0,0,canvas.width,canvas.height);
+    }else{
+      const rect=watermarkLogoRect(canvas,mark);
+      ctx.drawImage(mark,rect.x,rect.y,rect.width,rect.height);
+    }
     ctx.restore();
 
-    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('水印版导出失败')),'image/png'));
+    return await new Promise((resolve,reject)=>canvas.toBlob(
+      result=>result?resolve(result):reject(new Error('水印版生成失败')),
+      'image/png'
+    ));
   }finally{
     URL.revokeObjectURL(sourceUrl);
     URL.revokeObjectURL(watermarkUrl);
