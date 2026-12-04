@@ -45,7 +45,7 @@ const els = {
   renameApiPresetDialog: $('renameApiPresetDialog'), renameApiPresetForm: $('renameApiPresetForm'), renameApiPresetInput: $('renameApiPresetInput'), saveApiPresetNameBtn: $('saveApiPresetNameBtn'),
   apiFormat: $('apiFormat'), endpoint: $('endpoint'), apiKey: $('apiKey'), rememberKey: $('rememberKey'), keepNaiMetadata: $('keepNaiMetadata'), toggleKeyBtn: $('toggleKeyBtn'), testBtn: $('testBtn'), saveSettingsBtn: $('saveSettingsBtn'), exportGalleryZipBtn: $('exportGalleryZipBtn'), exportConfigBtn: $('exportConfigBtn'), importConfigBtn: $('importConfigBtn'), importConfigFile: $('importConfigFile'), settingsStatus: $('settingsStatus'),
   deleteConfirmDialog: $('deleteConfirmDialog'), deleteConfirmTitle: $('deleteConfirmTitle'), deleteConfirmText: $('deleteConfirmText'), cancelDeleteBtn: $('cancelDeleteBtn'), confirmDeleteBtn: $('confirmDeleteBtn'),
-  watermarkFile: $('watermarkFile'), uploadWatermarkBtn: $('uploadWatermarkBtn'), removeWatermarkBtn: $('removeWatermarkBtn'), watermarkPresetSelect: $('watermarkPresetSelect'), watermarkMode: $('watermarkMode'), watermarkLogoOptions: $('watermarkLogoOptions'), watermarkPosition: $('watermarkPosition'), watermarkScale: $('watermarkScale'), watermarkScaleValue: $('watermarkScaleValue'), watermarkOpacity: $('watermarkOpacity'), watermarkOpacityValue: $('watermarkOpacityValue'), watermarkPreviewWrap: $('watermarkPreviewWrap'), watermarkPreview: $('watermarkPreview'), watermarkStatus: $('watermarkStatus'),
+  watermarkFile: $('watermarkFile'), uploadWatermarkBtn: $('uploadWatermarkBtn'), removeWatermarkBtn: $('removeWatermarkBtn'), watermarkPresetSelect: $('watermarkPresetSelect'), watermarkMode: $('watermarkMode'), watermarkLogoOptions: $('watermarkLogoOptions'), watermarkPositionBtn: $('watermarkPositionBtn'), watermarkPositionDialog: $('watermarkPositionDialog'), watermarkPositionStage: $('watermarkPositionStage'), watermarkPositionCanvas: $('watermarkPositionCanvas'), watermarkPositionLogo: $('watermarkPositionLogo'), saveWatermarkPositionBtn: $('saveWatermarkPositionBtn'), watermarkScale: $('watermarkScale'), watermarkScaleValue: $('watermarkScaleValue'), watermarkOpacity: $('watermarkOpacity'), watermarkOpacityValue: $('watermarkOpacityValue'), watermarkPreviewWrap: $('watermarkPreviewWrap'), watermarkPreview: $('watermarkPreview'), watermarkStatus: $('watermarkStatus'),
   referenceModelHint: $('referenceModelHint'), referenceFidelityRow: $('referenceFidelityRow'), referenceEnabled: $('referenceEnabled'), referenceFile: $('referenceFile'), uploadReferenceBtn: $('uploadReferenceBtn'), removeReferenceBtn: $('removeReferenceBtn'), referencePreviewWrap: $('referencePreviewWrap'), referencePreview: $('referencePreview'), referenceStatus: $('referenceStatus'), referenceMode: $('referenceMode'), referenceStrength: $('referenceStrength'), referenceStrengthValue: $('referenceStrengthValue'), referenceFidelity: $('referenceFidelity'), referenceFidelityValue: $('referenceFidelityValue'),
   vibeEnabled: $('vibeEnabled'), vibeFile: $('vibeFile'), uploadVibeBtn: $('uploadVibeBtn'), removeVibeBtn: $('removeVibeBtn'), vibePreviewWrap: $('vibePreviewWrap'), vibePreview: $('vibePreview'), vibeStatus: $('vibeStatus'), vibeStackSummary: $('vibeStackSummary'), vibeItemsEditor: $('vibeItemsEditor'), vibePresetSelect: $('vibePresetSelect'), loadVibePresetBtn: $('loadVibePresetBtn'), appendVibePresetBtn: $('appendVibePresetBtn'), saveVibePresetBtn: $('saveVibePresetBtn'), deleteVibePresetBtn: $('deleteVibePresetBtn'), vibeStrength: $('vibeStrength'), vibeStrengthValue: $('vibeStrengthValue'), vibeInformation: $('vibeInformation'), vibeInformationValue: $('vibeInformationValue'),
   toast: $('toast')
@@ -82,6 +82,9 @@ let toastTimer = null;
 let sceneInsertSelection = null;
 let currentWatermarkAsset = null;
 let watermarkPreviewUrl = null;
+let watermarkPositionDraft = null;
+let watermarkPositionShape = 'portrait';
+let watermarkDragActive = false;
 let currentReferenceAsset = null;
 let currentVibeAsset = null;
 let referencePreviewUrl = null;
@@ -572,7 +575,7 @@ function loadState() {
   els.watermarkOpacity.value = String(Number.isFinite(Number(settings.watermarkOpacity)) ? Math.max(0,Math.min(100,Number(settings.watermarkOpacity))) : 100);
   els.watermarkOpacityValue.textContent = `${els.watermarkOpacity.value}%`;
   if (els.watermarkMode) els.watermarkMode.value = ['auto','overlay','logo'].includes(settings.watermarkMode) ? settings.watermarkMode : 'auto';
-  if (els.watermarkPosition) els.watermarkPosition.value = ['bottom-right','bottom-left','top-right','top-left','center'].includes(settings.watermarkPosition) ? settings.watermarkPosition : 'bottom-right';
+  settings.watermarkLogoPositions = normalizeWatermarkLogoPositions(settings.watermarkLogoPositions, settings.watermarkPosition);
   if (els.watermarkScale) els.watermarkScale.value = String(clampNumber(settings.watermarkScale,8,80,24));
   if (els.watermarkScaleValue) els.watermarkScaleValue.textContent = `${els.watermarkScale.value}%`;
   updateWatermarkModeUi();
@@ -604,7 +607,7 @@ function updateWatermarkModeUi(){
 }
 
 function saveSettings() {
-  const { apiKey: _legacyApiKey, ...safeSettings } = settings;
+  const { apiKey: _legacyApiKey, watermarkPosition: _legacyWatermarkPosition, ...safeSettings } = settings;
   settings = {
     ...safeSettings,
     apiFormat: 'nai',
@@ -619,7 +622,7 @@ function saveSettings() {
     extraNegative: els.extraNegative.value,
     watermarkOpacity: Number(els.watermarkOpacity.value),
     watermarkMode: els.watermarkMode?.value || 'auto',
-    watermarkPosition: els.watermarkPosition?.value || 'bottom-right',
+    watermarkLogoPositions: normalizeWatermarkLogoPositions(settings.watermarkLogoPositions),
     watermarkScale: Number(els.watermarkScale?.value || 24),
     watermarkAssetKey: String(settings.watermarkAssetKey || ''),
     keepNaiMetadata: els.keepNaiMetadata?.checked === true,
@@ -2769,6 +2772,38 @@ function resolveWatermarkMode(asset,sourceImage,markImage){
   const ratioDelta=Math.abs(Math.log(Math.max(.001,sourceRatio)/Math.max(.001,markRatio)));
   return alpha>.01&&ratioDelta<.28?'overlay':'logo';
 }
+function legacyWatermarkPoint(value){
+  const map={
+    'top-left':{x:.12,y:.12},
+    'top-right':{x:.88,y:.12},
+    'bottom-left':{x:.12,y:.88},
+    'bottom-right':{x:.88,y:.88},
+    center:{x:.5,y:.5},
+  };
+  return map[String(value||'')]||map['bottom-right'];
+}
+function normalizeWatermarkPoint(value,fallback={x:.88,y:.88}){
+  const source=value&&typeof value==='object'?value:fallback;
+  return {
+    x:clampNumber(source.x,.02,.98,fallback.x),
+    y:clampNumber(source.y,.02,.98,fallback.y),
+  };
+}
+function normalizeWatermarkLogoPositions(value,legacy=''){
+  const fallback=legacyWatermarkPoint(legacy);
+  const source=value&&typeof value==='object'?value:{};
+  return {
+    portrait:normalizeWatermarkPoint(source.portrait,fallback),
+    square:normalizeWatermarkPoint(source.square,fallback),
+    landscape:normalizeWatermarkPoint(source.landscape,fallback),
+  };
+}
+function watermarkShapeForDimensions(width,height){
+  const ratio=Number(width||1)/Math.max(1,Number(height||1));
+  if(ratio<.88)return 'portrait';
+  if(ratio>1.14)return 'landscape';
+  return 'square';
+}
 function watermarkLogoRect(canvas,mark){
   const scale=clampNumber(els.watermarkScale?.value ?? settings.watermarkScale,8,80,24)/100;
   const maxWidth=canvas.width*scale;
@@ -2777,15 +2812,14 @@ function watermarkLogoRect(canvas,mark){
   const width=Math.max(1,mark.naturalWidth*factor);
   const height=Math.max(1,mark.naturalHeight*factor);
   const margin=Math.max(8,Math.round(Math.min(canvas.width,canvas.height)*.03));
-  const pos=els.watermarkPosition?.value||settings.watermarkPosition||'bottom-right';
-  let x=canvas.width-width-margin;
-  let y=canvas.height-height-margin;
-  if(pos==='bottom-left')x=margin;
-  else if(pos==='top-right')y=margin;
-  else if(pos==='top-left'){x=margin;y=margin;}
-  else if(pos==='center'){x=(canvas.width-width)/2;y=(canvas.height-height)/2;}
+  const shape=watermarkShapeForDimensions(canvas.width,canvas.height);
+  const positions=normalizeWatermarkLogoPositions(settings.watermarkLogoPositions,settings.watermarkPosition);
+  const point=positions[shape];
+  const x=Math.min(canvas.width-width-margin,Math.max(margin,canvas.width*point.x-width/2));
+  const y=Math.min(canvas.height-height-margin,Math.max(margin,canvas.height*point.y-height/2));
   return {x,y,width,height};
 }
+
 async function addCustomWatermark(source){
   const asset=currentWatermarkAsset||await getWatermarkAsset();
   if(!asset?.blob) throw new Error('先在设置里选择水印');
@@ -2934,6 +2968,7 @@ async function refreshWatermarkUi(){
   if(watermarkPreviewUrl){URL.revokeObjectURL(watermarkPreviewUrl);watermarkPreviewUrl=null;}
   const has=Boolean(currentWatermarkAsset?.blob);
   els.removeWatermarkBtn.disabled=!has;
+  if(els.watermarkPositionBtn)els.watermarkPositionBtn.disabled=!has;
   if(has){
     watermarkPreviewUrl=URL.createObjectURL(currentWatermarkAsset.blob);
     els.watermarkPreview.src=watermarkPreviewUrl;
@@ -5060,7 +5095,6 @@ els.watermarkScale?.addEventListener('input',()=>{
 });
 els.watermarkScale?.addEventListener('change',saveSettings);
 els.watermarkMode?.addEventListener('change',()=>{updateWatermarkModeUi();saveSettings();});
-els.watermarkPosition?.addEventListener('change',saveSettings);
 els.keepNaiMetadata?.addEventListener('change',()=>{
   saveSettings();
   showToast(els.keepNaiMetadata.checked ? '保存图片时将保留 NAI 元数据' : '保存图片时将移除 NAI 元数据');
