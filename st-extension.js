@@ -2249,6 +2249,14 @@ function beginTemporaryRerollPreview(buttons,blob){
   };
 }
 
+function randomSeedDifferentFrom(currentSeed='') {
+  const maxExclusive = 4294967296;
+  const current = Number(String(currentSeed ?? '').trim());
+  let next = Math.floor(Math.random() * maxExclusive);
+  if (Number.isFinite(current) && next === current) next = (next + 1) % maxExclusive;
+  return String(next);
+}
+
 async function rerollPendingScene(messageId, pendingId, keepSeed, ...buttons) {
   if (running) {
     toast('上一张还在生成。', 'warning');
@@ -2270,7 +2278,9 @@ async function rerollPendingScene(messageId, pendingId, keepSeed, ...buttons) {
 
   let temporaryPreview=null;
   try {
-    const seeds = keepSeed && currentImage.isolde_seed ? [String(currentImage.isolde_seed)] : [];
+    const seeds = keepSeed && currentImage.isolde_seed
+      ? [String(currentImage.isolde_seed)]
+      : [randomSeedDifferentFrom(currentImage.isolde_seed)];
     const response = await bridgeRequest('generate', {
       scenePlans: [{
         prompt: item.prompt,
@@ -3040,7 +3050,9 @@ async function rerollMedia(messageId, mediaIndex, keepSeed, ...buttons) {
 
   let temporaryPreview=null;
   try {
-    const seeds = keepSeed && media.isolde_seed ? [String(media.isolde_seed)] : [];
+    const seeds = keepSeed && media.isolde_seed
+      ? [String(media.isolde_seed)]
+      : [randomSeedDifferentFrom(media.isolde_seed)];
     const response = await bridgeRequest('generate', {
       scenePlans: [{
         prompt: scenePrompt,
