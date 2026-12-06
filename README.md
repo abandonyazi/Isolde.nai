@@ -7,6 +7,8 @@ A lightweight mobile-first NovelAI image workbench.
 - Prompt presets and negative prompts, including one-click migration from 智绘姬 / st-chatu8 inside SillyTavern
 - Local character anchors with `[character name]` placeholder expansion
 - Quality-tag positioning and protected `TEXT:` blocks
+- NovelAI-style Prompt Randomizer (`||A|B|C||`), Actual Prompt preview, and reusable Prompt Chunks with nested `!macro:Name!`
+- One-click model-aware NovelAI Standard / Light quality-tag presets while keeping custom quality tags editable
 - Seed regeneration and multiple canvas presets
 - Local gallery stored in the browser
 - Original-image and watermarked-image export
