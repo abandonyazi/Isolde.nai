@@ -931,6 +931,7 @@ function updateUcPresetUi() {
   const medium=model.includes('full-medium');
   const furry=els.ucPresetMode.querySelector('option[value="furry"]');
   if(furry)furry.disabled=model==='nai-diffusion-4-5-curated'||medium;
+  if(model==='nai-diffusion-4-5-curated'&&els.ucPresetMode.value==='furry')els.ucPresetMode.value='off';
   els.ucPresetMode.disabled=medium;
   if(els.ucPresetHint){
     if(medium)els.ucPresetHint.textContent='V5 Full Medium 官网不允许切换 UC 预设；这里会保持关闭。';
@@ -3054,6 +3055,8 @@ async function generate({forceSeed=null,throwOnError=false,promptOverride=null,s
       actualCharacters:Array.isArray(actualPromptSource.resolvedCharacters)?actualPromptSource.resolvedCharacters:[],assembledNegative:naiBody.parameters.negative_prompt,
       sceneCharacters:sceneCharactersForGallery(promptSource.characters),
       presetId:p?.id||'',presetName:p?.name||'',anchorIds:[...selectedAnchorIds],
+      qualityTags:els.qualityTags.value,qualityPosition:els.qualityPosition.value,
+      ucPresetMode:els.ucPresetMode?.value||'off',transparentBg:els.transparentBg?.checked===true,
       model:els.model.value,sampler:els.sampler.value,width:naiBody.parameters.width,height:naiBody.parameters.height,
       steps:Number(els.steps.value),cfg:Number(els.cfg.value),cfgRescale:Number(els.guidanceRescale.value),
       referenceEnabled:els.referenceEnabled.checked,referenceMode:els.referenceMode.value,referenceStrength:Number(els.referenceStrength.value),referenceFidelity:Number(els.referenceFidelity.value),referenceName:currentReferenceAsset?.name||'',
@@ -4679,8 +4682,13 @@ function applyGalleryMeta(item){
   els.scenePrompt.value=mergeGalleryScenePrompt(item.scenePrompt??item.prompt??'',item.sceneCharacters);
   els.extraNegative.value=item.extraNegative??item.negative??'';
   if(item.presetId&&presets.some(p=>p.id===item.presetId)) els.presetSelect.value=item.presetId;
+  if(typeof item.qualityTags==='string')els.qualityTags.value=item.qualityTags;
+  if(['prefix','suffix','off'].includes(item.qualityPosition))els.qualityPosition.value=item.qualityPosition;
+  if(els.ucPresetMode&&['off','heavy','light','human','furry'].includes(item.ucPresetMode))els.ucPresetMode.value=item.ucPresetMode;
+  if(els.transparentBg&&typeof item.transparentBg==='boolean')els.transparentBg.checked=item.transparentBg;
   selectedAnchorIds=(item.anchorIds||[]).filter(id=>anchors.some(a=>a.id===id));
   if(item.model) els.model.value=item.model;if(item.sampler)els.sampler.value=item.sampler;
+  updateUcPresetUi();updateTransparentBgUi();
   if(item.width)els.width.value=item.width;if(item.height)els.height.value=item.height;
   if(item.steps)els.steps.value=item.steps;if(item.cfg!=null)els.cfg.value=item.cfg;
   if(item.cfgRescale!=null)els.guidanceRescale.value=String(clampNumber(item.cfgRescale,0,1,.32));
