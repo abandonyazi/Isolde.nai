@@ -21,7 +21,7 @@ const els = {
   miniStatus: $('miniStatus'), themeToggle: $('themeToggle'),
   connectionBanner: $('connectionBanner'), connectionText: $('connectionText'),
   presetSelect: $('presetSelect'), anchorPicker: $('anchorPicker'),
-  scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'),
+  scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'), ucPresetMode: $('ucPresetMode'), ucPresetHint: $('ucPresetHint'), transparentBg: $('transparentBg'), transparentBgHint: $('transparentBgHint'),
   qualityTags: $('qualityTags'), qualityPosition: $('qualityPosition'), officialQualityStandardBtn: $('officialQualityStandardBtn'), officialQualityLightBtn: $('officialQualityLightBtn'),
   assembledPrompt: $('assembledPrompt'), assembledNegative: $('assembledNegative'), actualPrompt: $('actualPrompt'), randomizePromptBtn: $('randomizePromptBtn'), promptChunksBtn: $('promptChunksBtn'),
   aspect: $('aspect'), model: $('model'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
@@ -593,6 +593,10 @@ function loadState() {
   els.qualityPosition.value = settings.qualityPosition || 'prefix';
   els.scenePrompt.value = settings.scenePrompt || '';
   els.extraNegative.value = settings.extraNegative || '';
+  if(els.ucPresetMode)els.ucPresetMode.value=['off','heavy','light','human','furry'].includes(settings.ucPresetMode)?settings.ucPresetMode:'off';
+  if(els.transparentBg)els.transparentBg.checked=settings.transparentBg===true;
+  updateUcPresetUi();
+  updateTransparentBgUi();
   els.watermarkOpacity.value = String(Number.isFinite(Number(settings.watermarkOpacity)) ? Math.max(0,Math.min(100,Number(settings.watermarkOpacity))) : 100);
   els.watermarkOpacityValue.textContent = `${els.watermarkOpacity.value}%`;
   if (els.watermarkMode) els.watermarkMode.value = 'auto';
@@ -815,6 +819,8 @@ function saveSettings() {
     qualityPosition: els.qualityPosition.value,
     scenePrompt: els.scenePrompt.value,
     extraNegative: els.extraNegative.value,
+    ucPresetMode: els.ucPresetMode?.value || 'off',
+    transparentBg: els.transparentBg?.checked === true,
     watermarkOpacity: Number(els.watermarkOpacity.value),
     watermarkLogoPositions: normalizeWatermarkLogoPositions(settings.watermarkLogoPositions),
     watermarkLogoScales: normalizeWatermarkLogoScales(settings.watermarkLogoScales),
@@ -886,6 +892,64 @@ function expandCharacterPlaceholders(text) {
     const prompt = anchorPromptWithOutfit(anchor).trim();
     return prompt || match;
   });
+}
+
+
+function officialUcPresetText(model,mode='off') {
+  const name=String(model||'');
+  const choice=String(mode||'off');
+  if(choice==='off'||name.includes('full-medium'))return '';
+  const v5Heavy='lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page';
+  const v5Light='lowres, bad hands, bad anatomy, artistic error, sepia, white haze, worst quality, very displeasing, jpeg artifacts, 0::ai-generated::';
+  const v5Furry='{worst quality}, distracting watermark, unfinished, bad quality, {widescreen}, upscale, {sequence}, {{grandfathered content}}, blurred foreground, chromatic aberration, sketch, everyone, [sketch background], simple, [flat colors], ych (character), outline, multiple scenes, [[horror (theme)]], comic';
+  const v5Human=v5Heavy+', @_@, mismatched pupils, glowing eyes, bad anatomy';
+  if(name.startsWith('nai-diffusion-5')){
+    if(choice==='heavy')return v5Heavy;
+    if(choice==='light')return v5Light;
+    if(choice==='human')return v5Human;
+    if(choice==='furry')return v5Furry;
+    return '';
+  }
+  if(name==='nai-diffusion-4-5-full'){
+    if(choice==='heavy')return v5Heavy;
+    if(choice==='light')return 'lowres, artistic error, scan artifacts, worst quality, bad quality, jpeg artifacts, multiple views, very displeasing, too many watermarks, negative space, blank page';
+    if(choice==='human')return v5Human;
+    if(choice==='furry')return v5Furry;
+    return '';
+  }
+  if(name==='nai-diffusion-4-5-curated'){
+    if(choice==='heavy')return 'blurry, lowres, upscaled, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, halftone, multiple views, logo, too many watermarks, negative space, blank page';
+    if(choice==='light')return 'blurry, lowres, upscaled, artistic error, scan artifacts, jpeg artifacts, logo, too many watermarks, negative space, blank page';
+    if(choice==='human')return 'blurry, lowres, upscaled, artistic error, film grain, scan artifacts, bad anatomy, bad hands, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, halftone, multiple views, logo, too many watermarks, @_@, mismatched pupils, glowing eyes, negative space, blank page';
+    return '';
+  }
+  return '';
+}
+function updateUcPresetUi() {
+  if(!els.ucPresetMode)return;
+  const model=String(els.model.value||'');
+  const medium=model.includes('full-medium');
+  const furry=els.ucPresetMode.querySelector('option[value="furry"]');
+  if(furry)furry.disabled=model==='nai-diffusion-4-5-curated'||medium;
+  els.ucPresetMode.disabled=medium;
+  if(els.ucPresetHint){
+    if(medium)els.ucPresetHint.textContent='V5 Full Medium 官网不允许切换 UC 预设；这里会保持关闭。';
+    else if(model==='nai-diffusion-4-5-curated')els.ucPresetHint.textContent='V4.5 Curated 官网没有 Furry Focus；其余预设可与自定义负面叠加。';
+    else els.ucPresetHint.textContent='官网 UC 预设会放在你的预设负面与额外负面之前，可继续叠加自定义内容。';
+  }
+}
+function transparentPromptTag() {
+  return els.transparentBg?.checked && String(els.model.value||'').startsWith('nai-diffusion-5')
+    ? 'transparent background'
+    : '';
+}
+function updateTransparentBgUi() {
+  if(!els.transparentBg)return;
+  const supported=String(els.model.value||'').startsWith('nai-diffusion-5');
+  els.transparentBg.disabled=!supported;
+  if(els.transparentBgHint)els.transparentBgHint.textContent=supported
+    ? 'V5 官网同款：生成时自动补 transparent background。'
+    : '透明 Alpha 仅 V5 可用；切回 V5 后会恢复这个开关。';
 }
 
 function officialQualityTagsForModel(model,level='standard') {
@@ -1113,11 +1177,12 @@ function assemblePrompts(includeSelectedAnchors = true) {
     ...subjectTags,
     ...appearanceParts,
     styledPreset,
-    sceneVisualWithoutPlaceholders
+    sceneVisualWithoutPlaceholders,
+    transparentPromptTag()
   ]);
   const positive = positiveVisual;
 
-  const negative = cleanJoin([presetNegative, els.extraNegative.value]);
+  const negative = cleanJoin([officialUcPresetText(els.model.value,els.ucPresetMode?.value),presetNegative, els.extraNegative.value]);
 
   if (!supportsCharacterPrompts(els.model.value) || !chosenAnchors.length) {
     return { positive, basePositive: positive, negative, characters: [] };
@@ -1129,7 +1194,8 @@ function assemblePrompts(includeSelectedAnchors = true) {
   const baseVisual = cleanJoin([
     ...baseSubjectTags,
     styledPreset,
-    sceneVisualWithoutPlaceholders
+    sceneVisualWithoutPlaceholders,
+    transparentPromptTag()
   ]);
   const basePositive = baseVisual;
 
@@ -5367,6 +5433,8 @@ els.tabs.forEach(b=>b.addEventListener('click',()=>goView(b.dataset.view)));
 els.presetSelect.addEventListener('change',()=>selectPromptPreset(els.presetSelect.value));
 els.scenePrompt.addEventListener('input',updateAssembly);
 els.extraNegative.addEventListener('input',updateAssembly);
+els.ucPresetMode?.addEventListener('change',()=>{updateUcPresetUi();updateAssembly();});
+els.transparentBg?.addEventListener('change',updateAssembly);
 els.qualityTags.addEventListener('input',updateAssembly);
 els.qualityPosition.addEventListener('change',updateAssembly);
 els.officialQualityStandardBtn?.addEventListener('click',()=>applyOfficialQualityPreset('standard'));
@@ -5376,7 +5444,7 @@ els.aspect.addEventListener('change',()=>setAspect(els.aspect.value));
 for(const id of ['sampler','steps','cfg']) els[id].addEventListener('change',saveSettings);
 els.guidanceRescale?.addEventListener('input',()=>{updateGuidanceRescaleUi();});
 els.guidanceRescale?.addEventListener('change',saveSettings);
-els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();updateAssembly();});
+els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();updateUcPresetUi();updateTransparentBgUi();updateAssembly();});
 for(const id of ['width','height']) els[id].addEventListener('change',()=>{els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));saveSettings();});
 els.seed.addEventListener('change',saveSettings);
 els.clearWorkbenchBtn.addEventListener('click',()=>{els.scenePrompt.value='';els.extraNegative.value='';updateAssembly();els.scenePrompt.focus();});
