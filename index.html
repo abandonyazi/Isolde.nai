@@ -116,6 +116,25 @@
           <textarea id="extraNegative" rows="3" placeholder="只补这张图额外需要排除的内容"></textarea>
         </label>
 
+        <div class="grid two">
+          <label class="field">
+            <span>官网 UC 预设</span>
+            <select id="ucPresetMode">
+              <option value="off">关闭</option>
+              <option value="heavy">Heavy</option>
+              <option value="light">Light</option>
+              <option value="human">Human Focus</option>
+              <option value="furry">Furry Focus</option>
+            </select>
+            <small id="ucPresetHint" class="subtle">官网 UC 预设会与自定义负面叠加。</small>
+          </label>
+          <div class="field">
+            <span>V5 透明背景</span>
+            <label class="mini-switch"><input id="transparentBg" type="checkbox" /><span>Transparent BG</span></label>
+            <small id="transparentBgHint" class="subtle">V5 官网同款：自动补 transparent background。</small>
+          </div>
+        </div>
+
         <details class="details">
           <summary>提示词拼接与质量词</summary>
           <div class="details-body">
