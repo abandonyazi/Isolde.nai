@@ -109,6 +109,7 @@
             </div>
           </div>
           <textarea id="scenePrompt" rows="8" placeholder="只写这张图的构图、动作、表情、服装、背景……；可写 [角色名] 自动注入已保存的角色锚点词"></textarea>
+          <small id="textRenderHint" class="subtle">TEXT: 检测到时会显示当前模型的字符上限。</small>
         </div>
 
         <label class="field">
@@ -117,6 +118,25 @@
         </label>
 
         <div class="grid two">
+          <label class="field">
+            <span>Dataset</span>
+            <select id="datasetMode">
+              <option value="anime">Anime / 默认</option>
+              <option value="furry">Furry · fur dataset</option>
+              <option value="background">Background · background dataset</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>V5 Complexity</span>
+            <select id="complexityMode">
+              <option value="off">关闭</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="ultra">Ultra</option>
+            </select>
+            <small id="complexityHint" class="subtle">V5 官方 Complexity 标签。</small>
+          </label>
           <label class="field">
             <span>官网 UC 预设</span>
             <select id="ucPresetMode">
@@ -951,6 +971,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=119"></script>
+  <script type="module" src="./app.js?v=120"></script>
 </body>
 </html>
