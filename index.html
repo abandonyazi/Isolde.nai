@@ -109,89 +109,12 @@
             </div>
           </div>
           <textarea id="scenePrompt" rows="8" placeholder="只写这张图的构图、动作、表情、服装、背景……；可写 [角色名] 自动注入已保存的角色锚点词"></textarea>
-          <small id="textRenderHint" class="subtle">TEXT: 检测到时会显示当前模型的字符上限。</small>
         </div>
 
         <label class="field">
           <span>额外负面</span>
           <textarea id="extraNegative" rows="3" placeholder="只补这张图额外需要排除的内容"></textarea>
         </label>
-
-        <div class="grid two">
-          <label class="field">
-            <span>Dataset</span>
-            <select id="datasetMode">
-              <option value="anime">Anime / 默认</option>
-              <option value="furry">Furry · fur dataset</option>
-              <option value="background">Background · background dataset</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>V5 Complexity</span>
-            <select id="complexityMode">
-              <option value="off">关闭</option>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="ultra">Ultra</option>
-            </select>
-            <small id="complexityHint" class="subtle">V5 官方 Complexity 标签。</small>
-          </label>
-          <label class="field">
-            <span>官网 UC 预设</span>
-            <select id="ucPresetMode">
-              <option value="off">关闭</option>
-              <option value="heavy">Heavy</option>
-              <option value="light">Light</option>
-              <option value="human">Human Focus</option>
-              <option value="furry">Furry Focus</option>
-            </select>
-            <small id="ucPresetHint" class="subtle">官网 UC 预设会与自定义负面叠加。</small>
-          </label>
-          <div class="field">
-            <span>V5 透明背景</span>
-            <label class="mini-switch"><input id="transparentBg" type="checkbox" /><span>Transparent BG</span></label>
-            <small id="transparentBgHint" class="subtle">V5 官网同款：自动补 transparent background。</small>
-          </div>
-        </div>
-
-        <details class="details">
-          <summary>提示词拼接与质量词</summary>
-          <div class="details-body">
-            <label class="field">
-              <span>质量词</span>
-              <input id="qualityTags" value="masterpiece, best quality, very aesthetic" />
-            </label>
-            <div class="settings-actions">
-              <button id="officialQualityStandardBtn" class="secondary-btn" type="button">填入官网 Standard</button>
-              <button id="officialQualityLightBtn" class="secondary-btn" type="button">填入官网 Light</button>
-            </div>
-            <p class="subtle">官网质量词会按当前模型填入，并自动改为后置；你仍然可以继续手改。</p>
-            <label class="field">
-              <span>质量词位置</span>
-              <select id="qualityPosition">
-                <option value="prefix">前置</option>
-                <option value="suffix">后置</option>
-                <option value="off">关闭</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>最终正面预览</span>
-              <textarea id="assembledPrompt" rows="6" readonly></textarea>
-            </label>
-            <div class="settings-actions">
-              <button id="randomizePromptBtn" class="secondary-btn" type="button">抽一次 Randomizer</button>
-            </div>
-            <label class="field">
-              <span>Actual Prompt · 下一张真正送给 NAI 的内容</span>
-              <textarea id="actualPrompt" rows="8" readonly placeholder="使用 ||A|B|C|| 或 !macro:名字! 后，可先点「抽一次 Randomizer」预览；不预览也会在生成前自动展开。"></textarea>
-            </label>
-            <label class="field">
-              <span>最终负面预览</span>
-              <textarea id="assembledNegative" rows="4" readonly></textarea>
-            </label>
-          </div>
-        </details>
       </section>
 
       <section class="card">
@@ -277,14 +200,78 @@
               <input id="guidanceRescale" type="range" min="0" max="1" step="0.01" value="0.32" />
               <strong id="guidanceRescaleValue">0.32</strong>
             </label>
-            <small id="guidanceRescaleHint" class="guidance-rescale-hint">高 CFG 时缓和过饱和和过硬的颜色边缘。</small>
+
+            <div class="grid two">
+              <label class="field">
+                <span>Dataset</span>
+                <select id="datasetMode">
+                  <option value="anime">Anime</option>
+                  <option value="furry">Furry</option>
+                  <option value="background">Background</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>V5 Complexity</span>
+                <select id="complexityMode">
+                  <option value="off">关闭</option>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="ultra">Ultra</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>UC 预设</span>
+                <select id="ucPresetMode">
+                  <option value="off">关闭</option>
+                  <option value="heavy">Heavy</option>
+                  <option value="light">Light</option>
+                  <option value="human">Human Focus</option>
+                  <option value="furry">Furry Focus</option>
+                </select>
+              </label>
+              <div class="field">
+                <span>透明背景</span>
+                <label class="mini-switch"><input id="transparentBg" type="checkbox" /><span>Transparent BG</span></label>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>质量词</span>
+              <input id="qualityTags" value="masterpiece, best quality, very aesthetic" />
+            </label>
+            <div class="settings-actions">
+              <button id="officialQualityStandardBtn" class="secondary-btn" type="button">Standard</button>
+              <button id="officialQualityLightBtn" class="secondary-btn" type="button">Light</button>
+            </div>
+            <label class="field">
+              <span>质量词位置</span>
+              <select id="qualityPosition">
+                <option value="prefix">前置</option>
+                <option value="suffix">后置</option>
+                <option value="off">关闭</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>最终正面</span>
+              <textarea id="assembledPrompt" rows="5" readonly></textarea>
+            </label>
+            <div class="settings-actions">
+              <button id="randomizePromptBtn" class="secondary-btn" type="button">抽 Randomizer</button>
+            </div>
+            <label class="field">
+              <span>Actual Prompt</span>
+              <textarea id="actualPrompt" rows="6" readonly></textarea>
+            </label>
+            <label class="field">
+              <span>最终负面</span>
+              <textarea id="assembledNegative" rows="4" readonly></textarea>
+            </label>
 
                     <section class="reference-panel">
               <div class="reference-panel-head">
                 <div>
                   <strong>Precise Reference</strong>
-                  <p>控制人物、画风或两者。</p>
-                  <span id="referenceModelHint" class="subtle compact-note">V4.5 / V5</span>
                 </div>
                 <label class="mini-switch">
                   <input id="referenceEnabled" type="checkbox" />
@@ -329,8 +316,6 @@
               <div class="reference-panel-head">
                 <div>
                   <strong>Vibe Transfer</strong>
-                  <p>提取配色、质感与整体气氛。</p>
-                  <span class="subtle compact-note">仅 V4.5</span>
                 </div>
                 <label class="mini-switch">
                   <input id="vibeEnabled" type="checkbox" />
@@ -376,7 +361,6 @@
                             <input id="vibeInformation" type="range" min="0.05" max="1" step="0.05" value="0.7" />
                             <strong id="vibeInformationValue">0.70</strong>
                           </label>
-                          <p class="reference-note">同一张图 + 同一 Information 会缓存编码，避免重复付 Vibe 编码费。</p>
             </section>          </div>
         </details>
 
@@ -971,6 +955,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=120"></script>
+  <script type="module" src="./app.js?v=121"></script>
 </body>
 </html>
