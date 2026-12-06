@@ -10,6 +10,7 @@ A lightweight mobile-first NovelAI image workbench.
 - NovelAI-style Prompt Randomizer (`||A|B|C||`), Actual Prompt preview, and reusable Prompt Chunks with nested `!macro:Name!`
 - One-click model-aware NovelAI Standard / Light quality-tag presets while keeping custom quality tags editable
 - NovelAI Undesired Content presets and V5 transparent-background helper, both opt-in and compatible with custom prompt fields
+- Dataset mode helpers (`fur dataset` / `background dataset`), V5 Complexity controls, Medium-effort UI constraints, and `TEXT:` length/no-text safeguards
 - Seed regeneration and multiple canvas presets
 - Local gallery stored in the browser
 - Original-image and watermarked-image export

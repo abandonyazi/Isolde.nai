@@ -21,7 +21,7 @@ const els = {
   miniStatus: $('miniStatus'), themeToggle: $('themeToggle'),
   connectionBanner: $('connectionBanner'), connectionText: $('connectionText'),
   presetSelect: $('presetSelect'), anchorPicker: $('anchorPicker'),
-  scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'), ucPresetMode: $('ucPresetMode'), ucPresetHint: $('ucPresetHint'), transparentBg: $('transparentBg'), transparentBgHint: $('transparentBgHint'),
+  scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'), ucPresetMode: $('ucPresetMode'), ucPresetHint: $('ucPresetHint'), transparentBg: $('transparentBg'), transparentBgHint: $('transparentBgHint'), datasetMode: $('datasetMode'), complexityMode: $('complexityMode'), complexityHint: $('complexityHint'), textRenderHint: $('textRenderHint'),
   qualityTags: $('qualityTags'), qualityPosition: $('qualityPosition'), officialQualityStandardBtn: $('officialQualityStandardBtn'), officialQualityLightBtn: $('officialQualityLightBtn'),
   assembledPrompt: $('assembledPrompt'), assembledNegative: $('assembledNegative'), actualPrompt: $('actualPrompt'), randomizePromptBtn: $('randomizePromptBtn'), promptChunksBtn: $('promptChunksBtn'),
   aspect: $('aspect'), model: $('model'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
@@ -144,7 +144,7 @@ async function initZipWorker(){
     const btn=els.exportGalleryZipBtn;
     if(btn) btn.disabled=true;
     try{
-      const reg=await navigator.serviceWorker.register('./sw.js?v=119',{updateViaCache:'none'});
+      const reg=await navigator.serviceWorker.register('./sw.js?v=120',{updateViaCache:'none'});
       await reg.update().catch(()=>{});
       for(let i=0;i<24;i++){
         if(await pingZipWorker()){
@@ -595,8 +595,12 @@ function loadState() {
   els.extraNegative.value = settings.extraNegative || '';
   if(els.ucPresetMode)els.ucPresetMode.value=['off','heavy','light','human','furry'].includes(settings.ucPresetMode)?settings.ucPresetMode:'off';
   if(els.transparentBg)els.transparentBg.checked=settings.transparentBg===true;
+  if(els.datasetMode)els.datasetMode.value=['anime','furry','background'].includes(settings.datasetMode)?settings.datasetMode:'anime';
+  if(els.complexityMode)els.complexityMode.value=['off','low','medium','high','ultra'].includes(settings.complexityMode)?settings.complexityMode:'off';
   updateUcPresetUi();
   updateTransparentBgUi();
+  updatePromptHelperUi();
+  applyMediumEffortConstraints();
   els.watermarkOpacity.value = String(Number.isFinite(Number(settings.watermarkOpacity)) ? Math.max(0,Math.min(100,Number(settings.watermarkOpacity))) : 100);
   els.watermarkOpacityValue.textContent = `${els.watermarkOpacity.value}%`;
   if (els.watermarkMode) els.watermarkMode.value = 'auto';
@@ -821,6 +825,8 @@ function saveSettings() {
     extraNegative: els.extraNegative.value,
     ucPresetMode: els.ucPresetMode?.value || 'off',
     transparentBg: els.transparentBg?.checked === true,
+    datasetMode: els.datasetMode?.value || 'anime',
+    complexityMode: els.complexityMode?.value || 'off',
     watermarkOpacity: Number(els.watermarkOpacity.value),
     watermarkLogoPositions: normalizeWatermarkLogoPositions(settings.watermarkLogoPositions),
     watermarkLogoScales: normalizeWatermarkLogoScales(settings.watermarkLogoScales),
@@ -895,6 +901,61 @@ function expandCharacterPlaceholders(text) {
 }
 
 
+function datasetPromptTag() {
+  const mode=String(els.datasetMode?.value||'anime');
+  if(mode==='furry')return 'fur dataset';
+  if(mode==='background'&&(String(els.model.value||'').startsWith('nai-diffusion-5')||String(els.model.value||'').startsWith('nai-diffusion-4-5')))return 'background dataset';
+  return '';
+}
+function complexityPromptTag() {
+  if(!String(els.model.value||'').startsWith('nai-diffusion-5'))return '';
+  const mode=String(els.complexityMode?.value||'off');
+  return ['low','medium','high','ultra'].includes(mode)?mode+' complexity':'';
+}
+function textRenderingLimit(model) {
+  const name=String(model||'');
+  if(name.includes('nai-diffusion-5-curated'))return 374;
+  if(name.startsWith('nai-diffusion-5'))return 750;
+  if(name.startsWith('nai-diffusion-4'))return 118;
+  return 0;
+}
+function textBlockValue(prompt) {
+  const text=String(prompt||'');
+  const match=/\bTEXT\s*:/i.exec(text);
+  return match?text.slice(match.index+match[0].length).replace(/^\s+/,''):'';
+}
+function updateTextRenderHint() {
+  if(!els.textRenderHint)return;
+  const body=textBlockValue(els.scenePrompt?.value||'');
+  if(!body){
+    els.textRenderHint.textContent='TEXT: 检测到时会显示当前模型的字符上限。';
+    els.textRenderHint.classList.remove('warning');
+    return;
+  }
+  const limit=textRenderingLimit(els.model.value);
+  const count=[...body].length;
+  els.textRenderHint.textContent=limit?'TEXT: '+count+' / '+limit+' 字符':'TEXT: '+count+' 字符';
+  els.textRenderHint.classList.toggle('warning',Boolean(limit&&count>limit));
+}
+function updatePromptHelperUi() {
+  const v5=String(els.model.value||'').startsWith('nai-diffusion-5');
+  if(els.complexityMode)els.complexityMode.disabled=!v5;
+  if(els.complexityHint)els.complexityHint.textContent=v5
+    ? 'V5 官方 Complexity 标签：一般图可以从 high 开始试，特殊风格未必越高越好。'
+    : 'Complexity 标签仅 V5 可用；当前模型不会注入。';
+  updateTextRenderHint();
+}
+function applyMediumEffortConstraints() {
+  const medium=String(els.model.value||'').includes('full-medium');
+  if(els.steps){
+    if(medium)els.steps.value='14';
+    els.steps.disabled=medium;
+  }
+  if(els.sampler){
+    if(medium)els.sampler.value='k_euler_ancestral';
+    els.sampler.disabled=medium;
+  }
+}
 function officialUcPresetText(model,mode='off') {
   const name=String(model||'');
   const choice=String(mode||'off');
@@ -1017,8 +1078,18 @@ function expandPromptRandomizers(text) {
   }
   return out;
 }
+function cleanupMaterializedPrompt(text) {
+  const input=String(text||'');
+  const match=/\bTEXT\s*:/i.exec(input);
+  const visual=(match?input.slice(0,match.index):input)
+    .replace(/(?:,\s*){2,}/g, ', ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
+  if(!match)return visual;
+  const textBlock=input.slice(match.index).trim();
+  return [visual,textBlock].filter(Boolean).join('\n');
+}
 function materializePromptText(text) {
-  return expandPromptRandomizers(expandPromptMacros(text));
+  return cleanupMaterializedPrompt(expandPromptRandomizers(expandPromptMacros(text)));
 }
 function materializePromptSource(source) {
   const raw=source&&typeof source==='object'?source:{};
@@ -1088,7 +1159,10 @@ function takeActualPromptSource(raw,{allowPreview=true}={}) {
 
 function applyQualityTags(prompt) {
   const mode = els.qualityPosition.value;
-  const q = els.qualityTags.value.trim().replace(/[\s,]+$/,'');
+  let q = els.qualityTags.value.trim().replace(/[\s,]+$/,'');
+  if(/\bTEXT\s*:/i.test(els.scenePrompt?.value||'')){
+    q=q.split(',').map(part=>part.trim()).filter(Boolean).filter(tag=>tag.toLowerCase()!=='no text').join(', ');
+  }
   const p = prompt.trim();
   if (mode === 'off' || !q) return p;
   if (mode === 'prefix') return p ? `${q}, ${p}` : q;
@@ -1175,10 +1249,12 @@ function assemblePrompts(includeSelectedAnchors = true) {
   const sceneVisualWithoutPlaceholders = stripCharacterPlaceholders(scenePrompt);
 
   const positiveVisual = cleanJoin([
+    datasetPromptTag(),
     ...subjectTags,
     ...appearanceParts,
     styledPreset,
     sceneVisualWithoutPlaceholders,
+    complexityPromptTag(),
     transparentPromptTag()
   ]);
   const positive = positiveVisual;
@@ -1193,9 +1269,11 @@ function assemblePrompts(includeSelectedAnchors = true) {
   // The base prompt keeps only the subject count/type, then style, then scene.
   const baseSubjectTags = presetSubjectTags.length ? presetSubjectTags : subjectTagsFromAnchors(chosenAnchors);
   const baseVisual = cleanJoin([
+    datasetPromptTag(),
     ...baseSubjectTags,
     styledPreset,
     sceneVisualWithoutPlaceholders,
+    complexityPromptTag(),
     transparentPromptTag()
   ]);
   const basePositive = baseVisual;
@@ -1212,6 +1290,7 @@ function updateAssembly() {
   const p = assemblePrompts();
   els.assembledPrompt.value = p.positive;
   els.assembledNegative.value = p.negative;
+  updateTextRenderHint();
   saveSettings();
 }
 function renderPresetSelect() {
@@ -3057,6 +3136,7 @@ async function generate({forceSeed=null,throwOnError=false,promptOverride=null,s
       presetId:p?.id||'',presetName:p?.name||'',anchorIds:[...selectedAnchorIds],
       qualityTags:els.qualityTags.value,qualityPosition:els.qualityPosition.value,
       ucPresetMode:els.ucPresetMode?.value||'off',transparentBg:els.transparentBg?.checked===true,
+      datasetMode:els.datasetMode?.value||'anime',complexityMode:els.complexityMode?.value||'off',
       model:els.model.value,sampler:els.sampler.value,width:naiBody.parameters.width,height:naiBody.parameters.height,
       steps:Number(els.steps.value),cfg:Number(els.cfg.value),cfgRescale:Number(els.guidanceRescale.value),
       referenceEnabled:els.referenceEnabled.checked,referenceMode:els.referenceMode.value,referenceStrength:Number(els.referenceStrength.value),referenceFidelity:Number(els.referenceFidelity.value),referenceName:currentReferenceAsset?.name||'',
@@ -4686,11 +4766,14 @@ function applyGalleryMeta(item){
   if(['prefix','suffix','off'].includes(item.qualityPosition))els.qualityPosition.value=item.qualityPosition;
   if(els.ucPresetMode&&['off','heavy','light','human','furry'].includes(item.ucPresetMode))els.ucPresetMode.value=item.ucPresetMode;
   if(els.transparentBg&&typeof item.transparentBg==='boolean')els.transparentBg.checked=item.transparentBg;
+  if(els.datasetMode&&['anime','furry','background'].includes(item.datasetMode))els.datasetMode.value=item.datasetMode;
+  if(els.complexityMode&&['off','low','medium','high','ultra'].includes(item.complexityMode))els.complexityMode.value=item.complexityMode;
   selectedAnchorIds=(item.anchorIds||[]).filter(id=>anchors.some(a=>a.id===id));
   if(item.model) els.model.value=item.model;if(item.sampler)els.sampler.value=item.sampler;
-  updateUcPresetUi();updateTransparentBgUi();
+  updateUcPresetUi();updateTransparentBgUi();updatePromptHelperUi();
   if(item.width)els.width.value=item.width;if(item.height)els.height.value=item.height;
   if(item.steps)els.steps.value=item.steps;if(item.cfg!=null)els.cfg.value=item.cfg;
+  applyMediumEffortConstraints();
   if(item.cfgRescale!=null)els.guidanceRescale.value=String(clampNumber(item.cfgRescale,0,1,.32));
   updateGuidanceRescaleUi();
   if(item.referenceMode)els.referenceMode.value=item.referenceMode;
@@ -5443,6 +5526,8 @@ els.scenePrompt.addEventListener('input',updateAssembly);
 els.extraNegative.addEventListener('input',updateAssembly);
 els.ucPresetMode?.addEventListener('change',()=>{updateUcPresetUi();updateAssembly();});
 els.transparentBg?.addEventListener('change',updateAssembly);
+els.datasetMode?.addEventListener('change',updateAssembly);
+els.complexityMode?.addEventListener('change',updateAssembly);
 els.qualityTags.addEventListener('input',updateAssembly);
 els.qualityPosition.addEventListener('change',updateAssembly);
 els.officialQualityStandardBtn?.addEventListener('click',()=>applyOfficialQualityPreset('standard'));
@@ -5452,7 +5537,7 @@ els.aspect.addEventListener('change',()=>setAspect(els.aspect.value));
 for(const id of ['sampler','steps','cfg']) els[id].addEventListener('change',saveSettings);
 els.guidanceRescale?.addEventListener('input',()=>{updateGuidanceRescaleUi();});
 els.guidanceRescale?.addEventListener('change',saveSettings);
-els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();updateUcPresetUi();updateTransparentBgUi();updateAssembly();});
+els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();updateUcPresetUi();updateTransparentBgUi();updatePromptHelperUi();applyMediumEffortConstraints();updateAssembly();});
 for(const id of ['width','height']) els[id].addEventListener('change',()=>{els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));saveSettings();});
 els.seed.addEventListener('change',saveSettings);
 els.clearWorkbenchBtn.addEventListener('click',()=>{els.scenePrompt.value='';els.extraNegative.value='';updateAssembly();els.scenePrompt.focus();});
