@@ -10,6 +10,7 @@ const ANCHORS_KEY = 'isolde_nai_anchors_v1';
 const API_PRESETS_KEY = 'isolde_nai_api_presets_v1';
 const QUICK_WORDS_KEY = 'isolde_nai_quick_words_v1';
 const QUICK_WORD_CATEGORIES_KEY = 'isolde_nai_quick_word_categories_v1';
+const PROMPT_CHUNKS_KEY = 'isolde_nai_prompt_chunks_v1';
 const GALLERY_BROWSE_MODE_KEY = 'isolde_nai_gallery_browse_mode_v1';
 const DB_NAME = 'isolde-nai-gallery';
 const DB_VERSION = 4;
@@ -20,9 +21,9 @@ const els = {
   miniStatus: $('miniStatus'), themeToggle: $('themeToggle'),
   connectionBanner: $('connectionBanner'), connectionText: $('connectionText'),
   presetSelect: $('presetSelect'), anchorPicker: $('anchorPicker'),
-  scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'),
-  qualityTags: $('qualityTags'), qualityPosition: $('qualityPosition'),
-  assembledPrompt: $('assembledPrompt'), assembledNegative: $('assembledNegative'),
+  scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'), ucPresetMode: $('ucPresetMode'), ucPresetHint: $('ucPresetHint'), transparentBg: $('transparentBg'), transparentBgHint: $('transparentBgHint'),
+  qualityTags: $('qualityTags'), qualityPosition: $('qualityPosition'), officialQualityStandardBtn: $('officialQualityStandardBtn'), officialQualityLightBtn: $('officialQualityLightBtn'),
+  assembledPrompt: $('assembledPrompt'), assembledNegative: $('assembledNegative'), actualPrompt: $('actualPrompt'), randomizePromptBtn: $('randomizePromptBtn'), promptChunksBtn: $('promptChunksBtn'),
   aspect: $('aspect'), model: $('model'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
   clearWorkbenchBtn: $('clearWorkbenchBtn'), randomSeedBtn: $('randomSeedBtn'), jumpAnchorsBtn: $('jumpAnchorsBtn'),
   quickWordsBtn: $('quickWordsBtn'), quickWordsMenu: $('quickWordsMenu'), quickWordsDialog: $('quickWordsDialog'),
@@ -30,6 +31,7 @@ const els = {
   addQuickWordCategoryBtn: $('addQuickWordCategoryBtn'), manageQuickWordCategoriesBtn: $('manageQuickWordCategoriesBtn'),
   newQuickWordCategoryForm: $('newQuickWordCategoryForm'), newQuickWordCategoryName: $('newQuickWordCategoryName'),
   quickWordCategoryList: $('quickWordCategoryList'),
+  promptChunksDialog: $('promptChunksDialog'), promptChunkForm: $('promptChunkForm'), promptChunkId: $('promptChunkId'), promptChunkName: $('promptChunkName'), promptChunkPrompt: $('promptChunkPrompt'), promptChunkList: $('promptChunkList'), cancelPromptChunkEditBtn: $('cancelPromptChunkEditBtn'), savePromptChunkBtn: $('savePromptChunkBtn'),
   insertAnchorPromptsBtn: $('insertAnchorPromptsBtn'), insertAnchorMenu: $('insertAnchorMenu'),
   generateBtn: $('generateBtn'), generateLabel: $('generateLabel'), generateSpinner: $('generateSpinner'),
   emptyResult: $('emptyResult'), resultWrap: $('resultWrap'), resultImage: $('resultImage'), deleteResultBtn: $('deleteResultBtn'), saveLink: $('saveLink'), saveWatermarkedBtn: $('saveWatermarkedBtn'), regenBtn: $('regenBtn'), newSeedBtn: $('newSeedBtn'),
@@ -59,6 +61,7 @@ let anchors = [];
 let apiPresets = [];
 let quickWords = [];
 let quickWordCategories = [];
+let promptChunks = [];
 let quickWordsActiveCategory = '';
 let selectedAnchorIds = [];
 let selectedOutfitIds = {};
@@ -83,6 +86,7 @@ let currentSeed = '';
 let busy = false;
 let toastTimer = null;
 let sceneInsertSelection = null;
+let pendingActualPrompt = null;
 let currentWatermarkAsset = null;
 let watermarkPreviewUrl = null;
 let watermarkPositionDraft = null;
@@ -140,7 +144,7 @@ async function initZipWorker(){
     const btn=els.exportGalleryZipBtn;
     if(btn) btn.disabled=true;
     try{
-      const reg=await navigator.serviceWorker.register('./sw.js?v=107',{updateViaCache:'none'});
+      const reg=await navigator.serviceWorker.register('./sw.js?v=119',{updateViaCache:'none'});
       await reg.update().catch(()=>{});
       for(let i=0;i<24;i++){
         if(await pingZipWorker()){
@@ -504,6 +508,13 @@ function loadState() {
   saveJson(API_PRESETS_KEY, apiPresets);
   quickWords = loadJson(QUICK_WORDS_KEY, []);
   quickWordCategories = loadJson(QUICK_WORD_CATEGORIES_KEY, []);
+  promptChunks = loadJson(PROMPT_CHUNKS_KEY, []).filter(item=>item&&typeof item==='object').map(item=>({
+    id:String(item.id||uid('chunk')),
+    name:String(item.name||'').trim().slice(0,80),
+    prompt:String(item.prompt||''),
+    updatedAt:Number(item.updatedAt)||Date.now()
+  })).filter(item=>item.name&&item.prompt.trim());
+  saveJson(PROMPT_CHUNKS_KEY,promptChunks);
 
   const oldSamples = new Map([
     ['特写','close-up, face focus'],
@@ -582,6 +593,10 @@ function loadState() {
   els.qualityPosition.value = settings.qualityPosition || 'prefix';
   els.scenePrompt.value = settings.scenePrompt || '';
   els.extraNegative.value = settings.extraNegative || '';
+  if(els.ucPresetMode)els.ucPresetMode.value=['off','heavy','light','human','furry'].includes(settings.ucPresetMode)?settings.ucPresetMode:'off';
+  if(els.transparentBg)els.transparentBg.checked=settings.transparentBg===true;
+  updateUcPresetUi();
+  updateTransparentBgUi();
   els.watermarkOpacity.value = String(Number.isFinite(Number(settings.watermarkOpacity)) ? Math.max(0,Math.min(100,Number(settings.watermarkOpacity))) : 100);
   els.watermarkOpacityValue.textContent = `${els.watermarkOpacity.value}%`;
   if (els.watermarkMode) els.watermarkMode.value = 'auto';
@@ -804,6 +819,8 @@ function saveSettings() {
     qualityPosition: els.qualityPosition.value,
     scenePrompt: els.scenePrompt.value,
     extraNegative: els.extraNegative.value,
+    ucPresetMode: els.ucPresetMode?.value || 'off',
+    transparentBg: els.transparentBg?.checked === true,
     watermarkOpacity: Number(els.watermarkOpacity.value),
     watermarkLogoPositions: normalizeWatermarkLogoPositions(settings.watermarkLogoPositions),
     watermarkLogoScales: normalizeWatermarkLogoScales(settings.watermarkLogoScales),
@@ -876,6 +893,199 @@ function expandCharacterPlaceholders(text) {
     return prompt || match;
   });
 }
+
+
+function officialUcPresetText(model,mode='off') {
+  const name=String(model||'');
+  const choice=String(mode||'off');
+  if(choice==='off'||name.includes('full-medium'))return '';
+  const v5Heavy='lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page';
+  const v5Light='lowres, bad hands, bad anatomy, artistic error, sepia, white haze, worst quality, very displeasing, jpeg artifacts, 0::ai-generated::';
+  const v5Furry='{worst quality}, distracting watermark, unfinished, bad quality, {widescreen}, upscale, {sequence}, {{grandfathered content}}, blurred foreground, chromatic aberration, sketch, everyone, [sketch background], simple, [flat colors], ych (character), outline, multiple scenes, [[horror (theme)]], comic';
+  const v5Human=v5Heavy+', @_@, mismatched pupils, glowing eyes, bad anatomy';
+  if(name.startsWith('nai-diffusion-5')){
+    if(choice==='heavy')return v5Heavy;
+    if(choice==='light')return v5Light;
+    if(choice==='human')return v5Human;
+    if(choice==='furry')return v5Furry;
+    return '';
+  }
+  if(name==='nai-diffusion-4-5-full'){
+    if(choice==='heavy')return v5Heavy;
+    if(choice==='light')return 'lowres, artistic error, scan artifacts, worst quality, bad quality, jpeg artifacts, multiple views, very displeasing, too many watermarks, negative space, blank page';
+    if(choice==='human')return v5Human;
+    if(choice==='furry')return v5Furry;
+    return '';
+  }
+  if(name==='nai-diffusion-4-5-curated'){
+    if(choice==='heavy')return 'blurry, lowres, upscaled, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, halftone, multiple views, logo, too many watermarks, negative space, blank page';
+    if(choice==='light')return 'blurry, lowres, upscaled, artistic error, scan artifacts, jpeg artifacts, logo, too many watermarks, negative space, blank page';
+    if(choice==='human')return 'blurry, lowres, upscaled, artistic error, film grain, scan artifacts, bad anatomy, bad hands, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, halftone, multiple views, logo, too many watermarks, @_@, mismatched pupils, glowing eyes, negative space, blank page';
+    return '';
+  }
+  return '';
+}
+function updateUcPresetUi() {
+  if(!els.ucPresetMode)return;
+  const model=String(els.model.value||'');
+  const medium=model.includes('full-medium');
+  const furry=els.ucPresetMode.querySelector('option[value="furry"]');
+  if(furry)furry.disabled=model==='nai-diffusion-4-5-curated'||medium;
+  if(model==='nai-diffusion-4-5-curated'&&els.ucPresetMode.value==='furry')els.ucPresetMode.value='off';
+  els.ucPresetMode.disabled=medium;
+  if(els.ucPresetHint){
+    if(medium)els.ucPresetHint.textContent='V5 Full Medium 官网不允许切换 UC 预设；这里会保持关闭。';
+    else if(model==='nai-diffusion-4-5-curated')els.ucPresetHint.textContent='V4.5 Curated 官网没有 Furry Focus；其余预设可与自定义负面叠加。';
+    else els.ucPresetHint.textContent='官网 UC 预设会放在你的预设负面与额外负面之前，可继续叠加自定义内容。';
+  }
+}
+function transparentPromptTag() {
+  return els.transparentBg?.checked && String(els.model.value||'').startsWith('nai-diffusion-5')
+    ? 'transparent background'
+    : '';
+}
+function updateTransparentBgUi() {
+  if(!els.transparentBg)return;
+  const supported=String(els.model.value||'').startsWith('nai-diffusion-5');
+  els.transparentBg.disabled=!supported;
+  if(els.transparentBgHint)els.transparentBgHint.textContent=supported
+    ? 'V5 官网同款：生成时自动补 transparent background。'
+    : '透明 Alpha 仅 V5 可用；切回 V5 后会恢复这个开关。';
+}
+
+function officialQualityTagsForModel(model,level='standard') {
+  const name=String(model||'');
+  if(name.startsWith('nai-diffusion-5')){
+    return level==='light'
+      ? 'very aesthetic, amazing quality, no text'
+      : 'very aesthetic, masterpiece, no text';
+  }
+  if(name==='nai-diffusion-4-5-full') return 'location, very aesthetic, masterpiece, no text';
+  if(name==='nai-diffusion-4-5-curated') return 'location, masterpiece, no text, -0.8::feet::, rating:general';
+  return level==='light'
+    ? 'very aesthetic, amazing quality, no text'
+    : 'very aesthetic, masterpiece, no text';
+}
+function applyOfficialQualityPreset(level='standard') {
+  const isV5=String(els.model.value||'').startsWith('nai-diffusion-5');
+  els.qualityTags.value=officialQualityTagsForModel(els.model.value,level);
+  els.qualityPosition.value='suffix';
+  updateAssembly();
+  if(level==='light'&&!isV5) showToast('当前模型官网只有一套质量词，已填入对应版本');
+  else showToast(level==='light'?'已填入官网 Light Quality Tags':'已填入官网 Standard Quality Tags');
+}
+function promptChunkByName(name) {
+  return promptChunks.find(item=>item.name===String(name||'').trim()) || null;
+}
+function expandPromptMacros(text,stack=[]) {
+  const input=String(text||'');
+  if(stack.length>16) throw new Error('Prompt Chunks 嵌套过深，请检查是否循环引用');
+  return input.replace(/!macro:([^!\r\n]{1,100})!/g,(match,rawName)=>{
+    const name=rawName.trim();
+    const chunk=promptChunkByName(name);
+    if(!chunk) throw new Error('找不到 Prompt Chunk「'+name+'」');
+    if(stack.includes(name)) throw new Error('Prompt Chunk 循环引用：'+[...stack,name].join(' → '));
+    return expandPromptMacros(chunk.prompt,[...stack,name]);
+  });
+}
+function promptRandomIndex(length) {
+  if(length<=1)return 0;
+  try{
+    if(crypto?.getRandomValues){
+      const ceiling=Math.floor(0x100000000/length)*length;
+      const value=new Uint32Array(1);
+      do{crypto.getRandomValues(value);}while(value[0]>=ceiling);
+      return value[0]%length;
+    }
+  }catch{}
+  return Math.floor(Math.random()*length);
+}
+function expandPromptRandomizers(text) {
+  const input=String(text||'');
+  let out='',cursor=0;
+  while(cursor<input.length){
+    const start=input.indexOf('||',cursor);
+    if(start<0){out+=input.slice(cursor);break;}
+    out+=input.slice(cursor,start);
+    const end=input.indexOf('||',start+2);
+    if(end<0) throw new Error('Prompt Randomizer 缺少结尾的 ||');
+    const body=input.slice(start+2,end);
+    const options=body.split('|');
+    if(options.length<2) throw new Error('Prompt Randomizer 至少需要两个用 | 分开的选项');
+    out+=options[promptRandomIndex(options.length)];
+    cursor=end+2;
+  }
+  return out;
+}
+function materializePromptText(text) {
+  return expandPromptRandomizers(expandPromptMacros(text));
+}
+function materializePromptSource(source) {
+  const raw=source&&typeof source==='object'?source:{};
+  const resolvedCharacters=resolveAutomaticCharacters(raw.characters).map(character=>({
+    ...character,
+    prompt:materializePromptText(character.prompt)
+  }));
+  return {
+    ...raw,
+    positive:materializePromptText(raw.positive??''),
+    basePositive:materializePromptText(raw.basePositive??raw.positive??''),
+    negative:materializePromptText(raw.negative??''),
+    resolvedCharacters
+  };
+}
+function promptSourceFingerprint(source) {
+  const raw=source&&typeof source==='object'?source:{};
+  return JSON.stringify({
+    positive:String(raw.positive??''),
+    basePositive:String(raw.basePositive??raw.positive??''),
+    negative:String(raw.negative??''),
+    characters:Array.isArray(raw.characters)?raw.characters:[],
+    chunks:promptChunks.map(item=>[item.name,item.prompt])
+  });
+}
+function formatActualPrompt(source) {
+  const raw=source&&typeof source==='object'?source:{};
+  const blocks=[];
+  const base=String(raw.basePositive??raw.positive??'').trim();
+  if(base)blocks.push(base);
+  const characters=Array.isArray(raw.resolvedCharacters)?raw.resolvedCharacters:[];
+  characters.forEach((character,index)=>{
+    const prompt=String(character?.prompt||'').trim();
+    if(prompt)blocks.push('[Character '+(index+1)+(character?.name?' · '+character.name:'')+']\n'+prompt);
+  });
+  const negative=String(raw.negative||'').trim();
+  if(negative)blocks.push('[Negative]\n'+negative);
+  return blocks.join('\n\n');
+}
+function invalidateActualPromptPreview() {
+  pendingActualPrompt=null;
+  if(els.actualPrompt)els.actualPrompt.value='';
+}
+function previewActualPrompt() {
+  try{
+    const raw=assemblePrompts();
+    const source=materializePromptSource(raw);
+    pendingActualPrompt={fingerprint:promptSourceFingerprint(raw),source};
+    if(els.actualPrompt)els.actualPrompt.value=formatActualPrompt(source);
+    showToast('已抽好这一版；下一次生成会使用这次 Actual Prompt');
+  }catch(e){
+    pendingActualPrompt=null;
+    if(els.actualPrompt)els.actualPrompt.value='';
+    showToast((e?.message||'Prompt Randomizer 解析失败').slice(0,180));
+  }
+}
+function takeActualPromptSource(raw,{allowPreview=true}={}) {
+  const fingerprint=promptSourceFingerprint(raw);
+  if(allowPreview&&pendingActualPrompt?.fingerprint===fingerprint){
+    const source=pendingActualPrompt.source;
+    pendingActualPrompt=null;
+    return source;
+  }
+  pendingActualPrompt=null;
+  return materializePromptSource(raw);
+}
+
 function applyQualityTags(prompt) {
   const mode = els.qualityPosition.value;
   const q = els.qualityTags.value.trim().replace(/[\s,]+$/,'');
@@ -968,11 +1178,12 @@ function assemblePrompts(includeSelectedAnchors = true) {
     ...subjectTags,
     ...appearanceParts,
     styledPreset,
-    sceneVisualWithoutPlaceholders
+    sceneVisualWithoutPlaceholders,
+    transparentPromptTag()
   ]);
   const positive = positiveVisual;
 
-  const negative = cleanJoin([presetNegative, els.extraNegative.value]);
+  const negative = cleanJoin([officialUcPresetText(els.model.value,els.ucPresetMode?.value),presetNegative, els.extraNegative.value]);
 
   if (!supportsCharacterPrompts(els.model.value) || !chosenAnchors.length) {
     return { positive, basePositive: positive, negative, characters: [] };
@@ -984,7 +1195,8 @@ function assemblePrompts(includeSelectedAnchors = true) {
   const baseVisual = cleanJoin([
     ...baseSubjectTags,
     styledPreset,
-    sceneVisualWithoutPlaceholders
+    sceneVisualWithoutPlaceholders,
+    transparentPromptTag()
   ]);
   const basePositive = baseVisual;
 
@@ -996,6 +1208,7 @@ function assemblePrompts(includeSelectedAnchors = true) {
   };
 }
 function updateAssembly() {
+  invalidateActualPromptPreview();
   const p = assemblePrompts();
   els.assembledPrompt.value = p.positive;
   els.assembledNegative.value = p.negative;
@@ -1155,6 +1368,94 @@ function renderInsertAnchorMenu() {
   all.addEventListener('click',(event)=>{event.stopPropagation();insertAnchorPrompts(selected);});
   menu.appendChild(all);
   menu.classList.toggle('hidden',!menu.classList.contains('hidden'));
+}
+
+
+function resetPromptChunkEditor() {
+  if(!els.promptChunkForm)return;
+  els.promptChunkId.value='';
+  els.promptChunkName.value='';
+  els.promptChunkPrompt.value='';
+  els.cancelPromptChunkEditBtn?.classList.add('hidden');
+  if(els.savePromptChunkBtn)els.savePromptChunkBtn.textContent='保存 Chunk';
+}
+function renderPromptChunkList() {
+  if(!els.promptChunkList)return;
+  els.promptChunkList.innerHTML='';
+  if(!promptChunks.length){
+    const note=document.createElement('div');
+    note.className='empty-note';
+    note.textContent='还没有 Prompt Chunk。可以把常用画风、服装、Randomizer 池存进来。';
+    els.promptChunkList.appendChild(note);
+    return;
+  }
+  for(const item of promptChunks){
+    const row=document.createElement('div');
+    row.className='quick-word-row';
+    const text=document.createElement('div');
+    text.className='quick-word-row-text';
+    const strong=document.createElement('strong');
+    strong.textContent=item.name;
+    const span=document.createElement('span');
+    span.textContent=item.prompt;
+    text.append(strong,span);
+    const actions=document.createElement('div');
+    actions.className='quick-word-row-actions';
+    actions.appendChild(makeButton('插入','small-btn',()=>{
+      insertTextAtSceneCaret('!macro:'+item.name+'!',item.name);
+      els.promptChunksDialog?.close();
+    }));
+    actions.appendChild(makeButton('编辑','small-btn',()=>{
+      els.promptChunkId.value=item.id;
+      els.promptChunkName.value=item.name;
+      els.promptChunkPrompt.value=item.prompt;
+      els.cancelPromptChunkEditBtn?.classList.remove('hidden');
+      if(els.savePromptChunkBtn)els.savePromptChunkBtn.textContent='保存修改';
+      els.promptChunkName.focus();
+    }));
+    actions.appendChild(makeButton('删除','small-btn danger',()=>{
+      requestDeleteConfirmation({
+        title:'删除这个 Prompt Chunk？',
+        message:'将删除「'+item.name+'」。已经写在提示词里的 !macro:'+item.name+'! 会变成找不到引用。',
+        confirmText:'删除 Chunk',
+        action:async()=>{
+          promptChunks=promptChunks.filter(chunk=>chunk.id!==item.id);
+          saveJson(PROMPT_CHUNKS_KEY,promptChunks);
+          renderPromptChunkList();
+          updateAssembly();
+          showToast('Prompt Chunk 已删除');
+        }
+      });
+    }));
+    row.append(text,actions);
+    els.promptChunkList.appendChild(row);
+  }
+}
+function openPromptChunksManager() {
+  resetPromptChunkEditor();
+  renderPromptChunkList();
+  els.promptChunksDialog?.showModal();
+}
+function savePromptChunk(event) {
+  event?.preventDefault?.();
+  const name=String(els.promptChunkName?.value||'').trim().slice(0,80);
+  const prompt=String(els.promptChunkPrompt?.value||'').trim();
+  if(!name){els.promptChunkName?.focus();return;}
+  if(name.includes('!')||/[\r\n]/.test(name)){showToast('Chunk 名称不能包含 ! 或换行');return;}
+  if(!prompt){els.promptChunkPrompt?.focus();return;}
+  const editingId=String(els.promptChunkId?.value||'');
+  const duplicate=promptChunks.find(item=>item.name===name&&item.id!==editingId);
+  if(duplicate){showToast('已经有同名 Prompt Chunk；名称区分大小写');return;}
+  const id=editingId||uid('chunk');
+  const item={id,name,prompt,updatedAt:Date.now()};
+  const index=promptChunks.findIndex(chunk=>chunk.id===id);
+  if(index>=0)promptChunks[index]={...promptChunks[index],...item};
+  else promptChunks.unshift(item);
+  saveJson(PROMPT_CHUNKS_KEY,promptChunks);
+  resetPromptChunkEditor();
+  renderPromptChunkList();
+  updateAssembly();
+  showToast('Prompt Chunk 已保存');
 }
 
 function currentQuickWordCategory() {
@@ -2584,7 +2885,7 @@ function buildNaiPayload(seed=null,promptOverride=null,sizeOverride=null) {
   const model=String(els.model.value||'').trim();
   if(!model) throw new Error('先选择或填写模型');
   const isV5=model.startsWith('nai-diffusion-5');
-  const characters=resolveAutomaticCharacters(source.characters);
+  const characters=Array.isArray(source.resolvedCharacters)?source.resolvedCharacters:resolveAutomaticCharacters(source.characters);
   const charCaptions=supportsCharacterPrompts(model)
     ? characters.map((character)=>({char_caption:normalizeCharacterCaption(character.prompt),centers:[{x:0.5,y:0.5}]}))
     : [];
@@ -2724,7 +3025,16 @@ async function generate({forceSeed=null,throwOnError=false,promptOverride=null,s
   let endpoint; try{endpoint=normalizedEndpoint(format,els.endpoint.value);}catch(e){showToast(e.message);if(throwOnError)throw e;return;}
   const seed = forceSeed !== null ? String(forceSeed).trim() : els.seed.value.trim();
   currentSeed = seed;
-  const naiBody=buildNaiPayload(seed || null,promptOverride,sizeOverride);
+  let actualPromptSource;
+  try{
+    actualPromptSource=takeActualPromptSource(promptSource,{allowPreview:!promptOverride});
+  }catch(e){
+    showToast((e?.message||'提示词预处理失败').slice(0,200));
+    if(throwOnError)throw e;
+    return;
+  }
+  const naiBody=buildNaiPayload(seed || null,actualPromptSource,sizeOverride);
+  if(els.actualPrompt)els.actualPrompt.value=formatActualPrompt(actualPromptSource);
   busy=true; els.generateBtn.disabled=true; els.generateLabel.textContent='生成中'; els.generateSpinner.classList.remove('hidden'); setConnectionState('ready','正在生成…');
   try{
     await applyReferenceFeatures(naiBody,els.endpoint.value,key,format);
@@ -2740,9 +3050,13 @@ async function generate({forceSeed=null,throwOnError=false,promptOverride=null,s
     const galleryBlob=blob;
     const galleryId=await addGallery(galleryBlob,{
       seed,scenePrompt:els.scenePrompt.value,extraNegative:els.extraNegative.value,
-      assembledPrompt:naiBody.input,assembledNegative:naiBody.parameters.negative_prompt,
+      originalAssembledPrompt:String(promptSource.basePositive??promptSource.positive??''),
+      assembledPrompt:naiBody.input,actualPrompt:naiBody.input,actualNegative:naiBody.parameters.negative_prompt,
+      actualCharacters:Array.isArray(actualPromptSource.resolvedCharacters)?actualPromptSource.resolvedCharacters:[],assembledNegative:naiBody.parameters.negative_prompt,
       sceneCharacters:sceneCharactersForGallery(promptSource.characters),
       presetId:p?.id||'',presetName:p?.name||'',anchorIds:[...selectedAnchorIds],
+      qualityTags:els.qualityTags.value,qualityPosition:els.qualityPosition.value,
+      ucPresetMode:els.ucPresetMode?.value||'off',transparentBg:els.transparentBg?.checked===true,
       model:els.model.value,sampler:els.sampler.value,width:naiBody.parameters.width,height:naiBody.parameters.height,
       steps:Number(els.steps.value),cfg:Number(els.cfg.value),cfgRescale:Number(els.guidanceRescale.value),
       referenceEnabled:els.referenceEnabled.checked,referenceMode:els.referenceMode.value,referenceStrength:Number(els.referenceStrength.value),referenceFidelity:Number(els.referenceFidelity.value),referenceName:currentReferenceAsset?.name||'',
@@ -2754,7 +3068,7 @@ async function generate({forceSeed=null,throwOnError=false,promptOverride=null,s
     return {
       blob,seed,prompt:naiBody.input,negative:naiBody.parameters.negative_prompt,
       width:naiBody.parameters.width,height:naiBody.parameters.height,galleryId,
-      characters:resolveAutomaticCharacters(promptSource.characters)
+      characters:Array.isArray(actualPromptSource.resolvedCharacters)?actualPromptSource.resolvedCharacters:resolveAutomaticCharacters(promptSource.characters)
     };
   }catch(e){
     console.error(e); setConnectionState('error','生成失败');
@@ -3446,6 +3760,7 @@ async function exportPortableConfig(){
       presets:loadJson(PRESETS_KEY,[]),
       defaultPrompts:loadJson(DEFAULT_PROMPTS_KEY,{}),
       anchors:loadJson(ANCHORS_KEY,[]),
+      promptChunks:loadJson(PROMPT_CHUNKS_KEY,[]),
       theme:localStorage.getItem(THEME_KEY)||'',
       assets
     };
@@ -3466,6 +3781,7 @@ async function importPortableConfig(file){
     if(Array.isArray(raw.presets))saveJson(PRESETS_KEY,raw.presets);
     if(raw.defaultPrompts&&typeof raw.defaultPrompts==='object')saveJson(DEFAULT_PROMPTS_KEY,raw.defaultPrompts);
     if(Array.isArray(raw.anchors))saveJson(ANCHORS_KEY,raw.anchors);
+    if(Array.isArray(raw.promptChunks))saveJson(PROMPT_CHUNKS_KEY,raw.promptChunks);
     if(typeof raw.theme==='string'&&raw.theme)localStorage.setItem(THEME_KEY,raw.theme);
     if(Array.isArray(raw.assets)){
       const assets=await portableDecode(raw.assets);
@@ -4366,8 +4682,13 @@ function applyGalleryMeta(item){
   els.scenePrompt.value=mergeGalleryScenePrompt(item.scenePrompt??item.prompt??'',item.sceneCharacters);
   els.extraNegative.value=item.extraNegative??item.negative??'';
   if(item.presetId&&presets.some(p=>p.id===item.presetId)) els.presetSelect.value=item.presetId;
+  if(typeof item.qualityTags==='string')els.qualityTags.value=item.qualityTags;
+  if(['prefix','suffix','off'].includes(item.qualityPosition))els.qualityPosition.value=item.qualityPosition;
+  if(els.ucPresetMode&&['off','heavy','light','human','furry'].includes(item.ucPresetMode))els.ucPresetMode.value=item.ucPresetMode;
+  if(els.transparentBg&&typeof item.transparentBg==='boolean')els.transparentBg.checked=item.transparentBg;
   selectedAnchorIds=(item.anchorIds||[]).filter(id=>anchors.some(a=>a.id===id));
   if(item.model) els.model.value=item.model;if(item.sampler)els.sampler.value=item.sampler;
+  updateUcPresetUi();updateTransparentBgUi();
   if(item.width)els.width.value=item.width;if(item.height)els.height.value=item.height;
   if(item.steps)els.steps.value=item.steps;if(item.cfg!=null)els.cfg.value=item.cfg;
   if(item.cfgRescale!=null)els.guidanceRescale.value=String(clampNumber(item.cfgRescale,0,1,.32));
@@ -4386,7 +4707,15 @@ function applyGalleryMeta(item){
   if(item.referenceEnabled&&!currentReferenceAsset?.blob)showToast('这张图当时用了 Reference，但当前设备没有对应参考图');
   if(item.vibeEnabled&&!vibeAssetUsable(currentVibeAsset))showToast('这张图当时用了 Vibe，但当前设备没有对应 Vibe 图');
   els.seed.value=item.seed||'';currentSeed=item.seed||'';els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));
-renderAnchorPicker();updateAssembly();saveSettings();showResult(item.blob,item.seed||'gallery',item.id);goView('workbench');
+renderAnchorPicker();updateAssembly();
+  if(els.actualPrompt){
+    els.actualPrompt.value=formatActualPrompt({
+      basePositive:item.actualPrompt??item.assembledPrompt??'',
+      negative:item.actualNegative??item.assembledNegative??'',
+      resolvedCharacters:Array.isArray(item.actualCharacters)?item.actualCharacters:[]
+    });
+  }
+  saveSettings();showResult(item.blob,item.seed||'gallery',item.id);goView('workbench');
 }
 
 function closeGalleryViewer(){
@@ -5112,13 +5441,18 @@ els.tabs.forEach(b=>b.addEventListener('click',()=>goView(b.dataset.view)));
 els.presetSelect.addEventListener('change',()=>selectPromptPreset(els.presetSelect.value));
 els.scenePrompt.addEventListener('input',updateAssembly);
 els.extraNegative.addEventListener('input',updateAssembly);
+els.ucPresetMode?.addEventListener('change',()=>{updateUcPresetUi();updateAssembly();});
+els.transparentBg?.addEventListener('change',updateAssembly);
 els.qualityTags.addEventListener('input',updateAssembly);
 els.qualityPosition.addEventListener('change',updateAssembly);
+els.officialQualityStandardBtn?.addEventListener('click',()=>applyOfficialQualityPreset('standard'));
+els.officialQualityLightBtn?.addEventListener('click',()=>applyOfficialQualityPreset('light'));
+els.randomizePromptBtn?.addEventListener('click',previewActualPrompt);
 els.aspect.addEventListener('change',()=>setAspect(els.aspect.value));
 for(const id of ['sampler','steps','cfg']) els[id].addEventListener('change',saveSettings);
 els.guidanceRescale?.addEventListener('input',()=>{updateGuidanceRescaleUi();});
 els.guidanceRescale?.addEventListener('change',saveSettings);
-els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();saveSettings();});
+els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();updateUcPresetUi();updateTransparentBgUi();updateAssembly();});
 for(const id of ['width','height']) els[id].addEventListener('change',()=>{els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));saveSettings();});
 els.seed.addEventListener('change',saveSettings);
 els.clearWorkbenchBtn.addEventListener('click',()=>{els.scenePrompt.value='';els.extraNegative.value='';updateAssembly();els.scenePrompt.focus();});
@@ -5151,6 +5485,10 @@ els.manageQuickWordCategoriesBtn?.addEventListener('click',()=>{
   els.quickWordCategoryList?.classList.toggle('hidden',!opening);
 });
 els.newQuickWordCategoryForm?.addEventListener('submit',saveNewQuickWordCategory);
+els.promptChunksBtn?.addEventListener('pointerdown',rememberSceneInsertSelection);
+els.promptChunksBtn?.addEventListener('click',openPromptChunksManager);
+els.promptChunkForm?.addEventListener('submit',savePromptChunk);
+els.cancelPromptChunkEditBtn?.addEventListener('click',resetPromptChunkEditor);
 els.insertAnchorPromptsBtn?.addEventListener('pointerdown',rememberSceneInsertSelection);
 els.insertAnchorPromptsBtn?.addEventListener('click',(event)=>{event.stopPropagation();els.quickWordsMenu?.classList.add('hidden');renderInsertAnchorMenu();});
 els.insertAnchorMenu?.addEventListener('pointerdown',(event)=>event.stopPropagation());

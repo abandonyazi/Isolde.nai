@@ -105,6 +105,7 @@
                 <button id="insertAnchorPromptsBtn" class="text-btn compact scene-insert-btn" type="button">插入角色词</button>
                 <div id="insertAnchorMenu" class="scene-insert-menu hidden"></div>
               </div>
+              <button id="promptChunksBtn" class="text-btn compact scene-insert-btn" type="button">Prompt Chunks</button>
             </div>
           </div>
           <textarea id="scenePrompt" rows="8" placeholder="只写这张图的构图、动作、表情、服装、背景……；可写 [角色名] 自动注入已保存的角色锚点词"></textarea>
@@ -115,6 +116,25 @@
           <textarea id="extraNegative" rows="3" placeholder="只补这张图额外需要排除的内容"></textarea>
         </label>
 
+        <div class="grid two">
+          <label class="field">
+            <span>官网 UC 预设</span>
+            <select id="ucPresetMode">
+              <option value="off">关闭</option>
+              <option value="heavy">Heavy</option>
+              <option value="light">Light</option>
+              <option value="human">Human Focus</option>
+              <option value="furry">Furry Focus</option>
+            </select>
+            <small id="ucPresetHint" class="subtle">官网 UC 预设会与自定义负面叠加。</small>
+          </label>
+          <div class="field">
+            <span>V5 透明背景</span>
+            <label class="mini-switch"><input id="transparentBg" type="checkbox" /><span>Transparent BG</span></label>
+            <small id="transparentBgHint" class="subtle">V5 官网同款：自动补 transparent background。</small>
+          </div>
+        </div>
+
         <details class="details">
           <summary>提示词拼接与质量词</summary>
           <div class="details-body">
@@ -122,6 +142,11 @@
               <span>质量词</span>
               <input id="qualityTags" value="masterpiece, best quality, very aesthetic" />
             </label>
+            <div class="settings-actions">
+              <button id="officialQualityStandardBtn" class="secondary-btn" type="button">填入官网 Standard</button>
+              <button id="officialQualityLightBtn" class="secondary-btn" type="button">填入官网 Light</button>
+            </div>
+            <p class="subtle">官网质量词会按当前模型填入，并自动改为后置；你仍然可以继续手改。</p>
             <label class="field">
               <span>质量词位置</span>
               <select id="qualityPosition">
@@ -133,6 +158,13 @@
             <label class="field">
               <span>最终正面预览</span>
               <textarea id="assembledPrompt" rows="6" readonly></textarea>
+            </label>
+            <div class="settings-actions">
+              <button id="randomizePromptBtn" class="secondary-btn" type="button">抽一次 Randomizer</button>
+            </div>
+            <label class="field">
+              <span>Actual Prompt · 下一张真正送给 NAI 的内容</span>
+              <textarea id="actualPrompt" rows="8" readonly placeholder="使用 ||A|B|C|| 或 !macro:名字! 后，可先点「抽一次 Randomizer」预览；不预览也会在生成前自动展开。"></textarea>
             </label>
             <label class="field">
               <span>最终负面预览</span>
@@ -571,6 +603,27 @@
     </section>
   </main>
 
+
+  <dialog id="promptChunksDialog" class="modal">
+    <div class="modal-panel quick-words-panel">
+      <div class="modal-head">
+        <div><p class="kicker">Prompt Chunks</p><h2>管理 Prompt Chunks</h2></div>
+        <button class="icon-btn" type="button" data-close="promptChunksDialog" aria-label="关闭">×</button>
+      </div>
+      <p class="subtle">保存常用提示词块。正文里写 <code>!macro:名称!</code> 即可引用，名称区分大小写；Chunk 里也可以继续放 Randomizer 或嵌套其他 Chunk。</p>
+      <form id="promptChunkForm" class="quick-word-editor compact-editor">
+        <input id="promptChunkId" type="hidden" />
+        <label class="field"><span>Chunk 名称</span><input id="promptChunkName" maxlength="80" autocomplete="off" placeholder="例如：ArknightsFaction" /></label>
+        <label class="field"><span>内容</span><textarea id="promptChunkPrompt" rows="6" placeholder="例如：||Laterano ...|Sami ...|Victoria ...||"></textarea></label>
+        <div class="settings-actions quick-word-editor-actions">
+          <button id="cancelPromptChunkEditBtn" class="secondary-btn hidden" type="button">取消编辑</button>
+          <button id="savePromptChunkBtn" class="primary-btn" type="submit">保存 Chunk</button>
+        </div>
+      </form>
+      <div id="promptChunkList" class="quick-word-list"></div>
+    </div>
+  </dialog>
+
   <dialog id="quickWordsDialog" class="modal">
     <div class="modal-panel quick-words-panel">
       <div class="modal-head">
@@ -898,6 +951,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=118"></script>
+  <script type="module" src="./app.js?v=119"></script>
 </body>
 </html>
