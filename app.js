@@ -1078,8 +1078,18 @@ function expandPromptRandomizers(text) {
   }
   return out;
 }
+function cleanupMaterializedPrompt(text) {
+  const input=String(text||'');
+  const match=/\bTEXT\s*:/i.exec(input);
+  const visual=(match?input.slice(0,match.index):input)
+    .replace(/(?:,\s*){2,}/g, ', ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
+  if(!match)return visual;
+  const textBlock=input.slice(match.index).trim();
+  return [visual,textBlock].filter(Boolean).join('\n');
+}
 function materializePromptText(text) {
-  return expandPromptRandomizers(expandPromptMacros(text));
+  return cleanupMaterializedPrompt(expandPromptRandomizers(expandPromptMacros(text)));
 }
 function materializePromptSource(source) {
   const raw=source&&typeof source==='object'?source:{};
@@ -4760,9 +4770,10 @@ function applyGalleryMeta(item){
   if(els.complexityMode&&['off','low','medium','high','ultra'].includes(item.complexityMode))els.complexityMode.value=item.complexityMode;
   selectedAnchorIds=(item.anchorIds||[]).filter(id=>anchors.some(a=>a.id===id));
   if(item.model) els.model.value=item.model;if(item.sampler)els.sampler.value=item.sampler;
-  updateUcPresetUi();updateTransparentBgUi();updatePromptHelperUi();applyMediumEffortConstraints();
+  updateUcPresetUi();updateTransparentBgUi();updatePromptHelperUi();
   if(item.width)els.width.value=item.width;if(item.height)els.height.value=item.height;
   if(item.steps)els.steps.value=item.steps;if(item.cfg!=null)els.cfg.value=item.cfg;
+  applyMediumEffortConstraints();
   if(item.cfgRescale!=null)els.guidanceRescale.value=String(clampNumber(item.cfgRescale,0,1,.32));
   updateGuidanceRescaleUi();
   if(item.referenceMode)els.referenceMode.value=item.referenceMode;
