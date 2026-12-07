@@ -24,7 +24,7 @@ const els = {
   scenePrompt: $('scenePrompt'), extraNegative: $('extraNegative'), ucPresetMode: $('ucPresetMode'), ucPresetHint: $('ucPresetHint'), transparentBg: $('transparentBg'), transparentBgHint: $('transparentBgHint'), datasetMode: $('datasetMode'), complexityMode: $('complexityMode'), complexityHint: $('complexityHint'), textRenderHint: $('textRenderHint'),
   qualityTags: $('qualityTags'), qualityPosition: $('qualityPosition'), officialQualityStandardBtn: $('officialQualityStandardBtn'), officialQualityLightBtn: $('officialQualityLightBtn'),
   assembledPrompt: $('assembledPrompt'), assembledNegative: $('assembledNegative'), actualPrompt: $('actualPrompt'), randomizePromptBtn: $('randomizePromptBtn'), promptChunksBtn: $('promptChunksBtn'),
-  aspect: $('aspect'), model: $('model'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
+  aspect: $('aspect'), customSizeFields: $('customSizeFields'), model: $('model'), sampler: $('sampler'), width: $('width'), height: $('height'), steps: $('steps'), cfg: $('cfg'), guidanceRescale: $('guidanceRescale'), guidanceRescaleValue: $('guidanceRescaleValue'), guidanceRescaleHint: $('guidanceRescaleHint'), seed: $('seed'),
   clearWorkbenchBtn: $('clearWorkbenchBtn'), randomSeedBtn: $('randomSeedBtn'), jumpAnchorsBtn: $('jumpAnchorsBtn'),
   quickWordsBtn: $('quickWordsBtn'), quickWordsMenu: $('quickWordsMenu'), quickWordsDialog: $('quickWordsDialog'),
   quickWordForm: $('quickWordForm'), quickWordId: $('quickWordId'), quickWordFormCategorySelect: $('quickWordFormCategorySelect'), quickWordName: $('quickWordName'), quickWordPrompt: $('quickWordPrompt'), quickWordList: $('quickWordList'), cancelQuickWordEditBtn: $('cancelQuickWordEditBtn'), saveQuickWordBtn: $('saveQuickWordBtn'),
@@ -622,6 +622,7 @@ function loadState() {
   els.vibeStrengthValue.textContent = Number(els.vibeStrength.value).toFixed(2);
   els.vibeInformationValue.textContent = Number(els.vibeInformation.value).toFixed(2);
   els.aspect.value = aspectFor(Number(els.width.value), Number(els.height.value));
+  updateCustomSizeUi();
   updateEndpointUi();
   renderApiPresets();
   renderPresetSelect();
@@ -850,10 +851,19 @@ function aspectFor(w,h) {
   const value = `${w}x${h}`;
   return [...els.aspect.options].some(o=>o.value===value) ? value : 'custom';
 }
+function updateCustomSizeUi() {
+  const custom = els.aspect.value === 'custom';
+  els.customSizeFields?.classList.toggle('hidden', !custom);
+}
 function setAspect(value) {
-if (value === 'custom') return;
+  if (value === 'custom') {
+    updateCustomSizeUi();
+    els.width?.focus();
+    return;
+  }
   const [w,h] = value.split('x').map(Number);
   els.width.value = w; els.height.value = h;
+  updateCustomSizeUi();
   saveSettings();
 }
 function goView(name) {
@@ -4791,7 +4801,7 @@ function applyGalleryMeta(item){
   els.vibeEnabled.checked=Boolean(item.vibeEnabled&&vibeAssetUsable(currentVibeAsset));
   if(item.referenceEnabled&&!currentReferenceAsset?.blob)showToast('这张图当时用了 Reference，但当前设备没有对应参考图');
   if(item.vibeEnabled&&!vibeAssetUsable(currentVibeAsset))showToast('这张图当时用了 Vibe，但当前设备没有对应 Vibe 图');
-  els.seed.value=item.seed||'';currentSeed=item.seed||'';els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));
+  els.seed.value=item.seed||'';currentSeed=item.seed||'';els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));updateCustomSizeUi();
 renderAnchorPicker();updateAssembly();
   if(els.actualPrompt){
     els.actualPrompt.value=formatActualPrompt({
@@ -5540,7 +5550,11 @@ for(const id of ['sampler','steps','cfg']) els[id].addEventListener('change',sav
 els.guidanceRescale?.addEventListener('input',()=>{updateGuidanceRescaleUi();});
 els.guidanceRescale?.addEventListener('change',saveSettings);
 els.model.addEventListener('change',()=>{updateReferenceModelHint();updateGuidanceRescaleUi();updateUcPresetUi();updateTransparentBgUi();updatePromptHelperUi();applyMediumEffortConstraints();updateAssembly();});
-for(const id of ['width','height']) els[id].addEventListener('change',()=>{els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));saveSettings();});
+for(const id of ['width','height']) els[id].addEventListener('change',()=>{
+  if (els.aspect.value !== 'custom') els.aspect.value=aspectFor(Number(els.width.value),Number(els.height.value));
+  updateCustomSizeUi();
+  saveSettings();
+});
 els.seed.addEventListener('change',saveSettings);
 els.clearWorkbenchBtn.addEventListener('click',()=>{els.scenePrompt.value='';els.extraNegative.value='';updateAssembly();els.scenePrompt.focus();});
 els.randomSeedBtn.addEventListener('click',()=>{els.seed.value=randomSeed();saveSettings();});

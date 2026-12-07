@@ -152,6 +152,17 @@
           </select>
         </label>
 
+        <div id="customSizeFields" class="grid two custom-size-fields hidden">
+          <label class="field">
+            <span>宽度</span>
+            <input id="width" type="number" min="256" max="2048" step="64" value="1024" inputmode="numeric" />
+          </label>
+          <label class="field">
+            <span>高度</span>
+            <input id="height" type="number" min="256" max="2048" step="64" value="1024" inputmode="numeric" />
+          </label>
+        </div>
+
         <div class="grid two">
           <label class="field">
             <span>模型</span>
@@ -173,14 +184,6 @@
               <option value="k_dpmpp_2m">DPM++ 2M</option>
               <option value="k_dpmpp_sde">DPM++ SDE</option>
             </select>
-          </label>
-          <label class="field">
-            <span>宽度</span>
-            <input id="width" type="number" min="256" max="2048" step="64" value="1024" />
-          </label>
-          <label class="field">
-            <span>高度</span>
-            <input id="height" type="number" min="256" max="2048" step="64" value="1024" />
           </label>
           <label class="field">
             <span>Steps</span>
@@ -955,6 +958,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=121"></script>
+  <script type="module" src="./app.js?v=122"></script>
 </body>
 </html>
