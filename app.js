@@ -1079,14 +1079,18 @@ function expandPromptRandomizers(text) {
     if(start<0){out+=input.slice(cursor);break;}
     const end=input.indexOf('||',start+2);
     if(end<0){
+      // Stray double bars are valid pasted prompt text unless a complete
+      // NovelAI Randomizer can be proven. Preserve them and do not block.
       out+=input.slice(cursor);
       break;
     }
     const body=input.slice(start+2,end);
     const options=body.split('|');
     if(options.length<2){
-      out+=input.slice(cursor,end+2);
-      cursor=end+2;
+      // This pair is not a Randomizer. Keep only the first || literal,
+      // then continue scanning so a later valid ||A|B|| can still expand.
+      out+=input.slice(cursor,start+2);
+      cursor=start+2;
       continue;
     }
     out+=input.slice(cursor,start);
