@@ -144,7 +144,7 @@ async function initZipWorker(){
     const btn=els.exportGalleryZipBtn;
     if(btn) btn.disabled=true;
     try{
-      const reg=await navigator.serviceWorker.register('./sw.js?v=121',{updateViaCache:'none'});
+      const reg=await navigator.serviceWorker.register('./sw.js?v=123',{updateViaCache:'none'});
       await reg.update().catch(()=>{});
       for(let i=0;i<24;i++){
         if(await pingZipWorker()){
@@ -1077,12 +1077,19 @@ function expandPromptRandomizers(text) {
   while(cursor<input.length){
     const start=input.indexOf('||',cursor);
     if(start<0){out+=input.slice(cursor);break;}
-    out+=input.slice(cursor,start);
     const end=input.indexOf('||',start+2);
-    if(end<0) throw new Error('Prompt Randomizer 缺少结尾的 ||');
+    if(end<0){
+      out+=input.slice(cursor);
+      break;
+    }
     const body=input.slice(start+2,end);
     const options=body.split('|');
-    if(options.length<2) throw new Error('Prompt Randomizer 至少需要两个用 | 分开的选项');
+    if(options.length<2){
+      out+=input.slice(cursor,end+2);
+      cursor=end+2;
+      continue;
+    }
+    out+=input.slice(cursor,start);
     out+=options[promptRandomIndex(options.length)];
     cursor=end+2;
   }
