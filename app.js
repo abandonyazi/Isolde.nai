@@ -144,7 +144,7 @@ async function initZipWorker(){
     const btn=els.exportGalleryZipBtn;
     if(btn) btn.disabled=true;
     try{
-      const reg=await navigator.serviceWorker.register('./sw.js?v=123',{updateViaCache:'none'});
+      const reg=await navigator.serviceWorker.register('./sw.js?v=124',{updateViaCache:'none'});
       await reg.update().catch(()=>{});
       for(let i=0;i<24;i++){
         if(await pingZipWorker()){
@@ -1071,6 +1071,24 @@ function promptRandomIndex(length) {
   }catch{}
   return Math.floor(Math.random()*length);
 }
+function expandLegacyBraceRandomizers(text) {
+  let out=String(text||'');
+  const braceBlock=/\{([^{}]+)\}/g;
+  for(let pass=0;pass<32;pass++){
+    let changed=false;
+    out=out.replace(braceBlock,(match,body)=>{
+      // Compatibility for pasted {A|B|C} choice pools.
+      // Leave NovelAI emphasis / numeric emphasis / official ||...|| syntax alone.
+      if(body.includes('::')||body.includes('||')) return match;
+      const options=body.split('|').map(option=>option.trim());
+      if(options.length<2||options.some(option=>!option)) return match;
+      changed=true;
+      return options[promptRandomIndex(options.length)];
+    });
+    if(!changed) break;
+  }
+  return out;
+}
 function expandPromptRandomizers(text) {
   const input=String(text||'');
   let out='',cursor=0;
@@ -1079,16 +1097,19 @@ function expandPromptRandomizers(text) {
     if(start<0){out+=input.slice(cursor);break;}
     const end=input.indexOf('||',start+2);
     if(end<0){
-      // Stray double bars are valid pasted prompt text unless a complete
-      // NovelAI Randomizer can be proven. Preserve them and do not block.
+      // Common malformed close from pasted weighted blocks: ...||::
+      // Drop only that dangling marker; preserve other stray || literally.
+      if(/^\s*::/.test(input.slice(start+2))){
+        out+=input.slice(cursor,start);
+        cursor=start+2;
+        continue;
+      }
       out+=input.slice(cursor);
       break;
     }
     const body=input.slice(start+2,end);
     const options=body.split('|');
     if(options.length<2){
-      // This pair is not a Randomizer. Keep only the first || literal,
-      // then continue scanning so a later valid ||A|B|| can still expand.
       out+=input.slice(cursor,start+2);
       cursor=start+2;
       continue;
@@ -1110,7 +1131,8 @@ function cleanupMaterializedPrompt(text) {
   return [visual,textBlock].filter(Boolean).join('\n');
 }
 function materializePromptText(text) {
-  return cleanupMaterializedPrompt(expandPromptRandomizers(expandPromptMacros(text)));
+  const expanded=expandPromptMacros(text);
+  return cleanupMaterializedPrompt(expandPromptRandomizers(expandLegacyBraceRandomizers(expanded)));
 }
 function materializePromptSource(source) {
   const raw=source&&typeof source==='object'?source:{};
