@@ -1879,3 +1879,27 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
     font-size:12px;
   }
 }
+
+
+/* v77: override legacy two-column preset action grid */
+@media(max-width:560px){
+  #view-presets .preset-head-actions{
+    width:100%;
+    display:flex;
+    grid-template-columns:none;
+    justify-content:flex-start;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:0 4px;
+  }
+  #view-presets .preset-head-actions .text-btn{
+    flex:0 0 auto;
+    width:auto;
+    min-width:0;
+    min-height:32px;
+    padding:6px 5px;
+    border-radius:8px;
+    font-size:12px;
+    line-height:1;
+  }
+}
