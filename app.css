@@ -1788,3 +1788,49 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
   color:var(--muted) !important;
   opacity:.58;
 }
+
+
+/* Preset multi-tag filters */
+.preset-tag-bar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin:-3px 2px 12px;
+}
+.preset-tag-chip,
+.preset-card-tag{
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--card);
+  color:var(--muted);
+  font-size:12px;
+  line-height:1;
+}
+.preset-tag-chip{
+  min-height:32px;
+  padding:0 11px;
+}
+.preset-tag-chip.active{
+  background:var(--accent-soft);
+  border-color:rgba(97,128,157,.32);
+  color:var(--accent-strong);
+  font-weight:700;
+}
+.preset-card-tags{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  padding:9px 9px 0;
+}
+.preset-card-tag{
+  min-height:27px;
+  padding:0 9px;
+}
+.preset-card-tag:active{
+  background:var(--accent-soft);
+  color:var(--accent-strong);
+}
+@media(max-width:560px){
+  .preset-tag-bar{margin-top:-5px}
+  .preset-tag-chip{min-height:30px;padding:0 10px}
+}

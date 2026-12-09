@@ -960,11 +960,15 @@ function chatu8PresetSnapshot() {
   const items = [];
   for (const [name, value] of Object.entries(root.yushe)) {
     if (!String(name || '').trim() || !value || typeof value !== 'object') continue;
+    let sourceData = {};
+    try { sourceData = JSON.parse(JSON.stringify(value)); }
+    catch { sourceData = { ...value }; }
     items.push({
       name: String(name).trim(),
       artist: typeof value.fixedPrompt === 'string' ? value.fixedPrompt.trim() : '',
       positive: typeof value.fixedPrompt_end === 'string' ? value.fixedPrompt_end.trim() : '',
       negative: typeof value.negativePrompt === 'string' ? value.negativePrompt.trim() : '',
+      sourceData,
     });
   }
   return { found: true, activeName, items };

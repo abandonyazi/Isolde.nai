@@ -405,8 +405,17 @@
           <h2>画师串与正负面预设</h2>
           <p class="subtle">保存常用画师串、正负面词和基础生成参数。工作台只需要选名字。长按任意预设卡片可进入排序。</p>
         </div>
-        <div class="page-head-actions"><button id="sortPresetsBtn" class="secondary-btn desktop-sort-entry" type="button">排序</button><button id="importChatu8Btn" class="secondary-btn" type="button">导入智绘姬</button><button id="inspectNaiBtn" class="secondary-btn" type="button">解析 NAI 图片</button><button id="addPresetBtn" class="primary-btn" type="button">新增预设</button><button id="defaultPromptBtn" class="secondary-btn" type="button">默认正负面</button></div>
+        <div class="page-head-actions">
+          <button id="sortPresetsBtn" class="secondary-btn desktop-sort-entry" type="button">排序</button>
+          <button id="importChatu8Btn" class="secondary-btn" type="button">导入智绘姬</button>
+          <button id="importChatu8FileBtn" class="secondary-btn" type="button">导入酒馆 JSON</button>
+          <input id="importChatu8File" class="watermark-file-input" type="file" accept="application/json,.json" />
+          <button id="inspectNaiBtn" class="secondary-btn" type="button">解析 NAI 图片</button>
+          <button id="addPresetBtn" class="primary-btn" type="button">新增预设</button>
+          <button id="defaultPromptBtn" class="secondary-btn" type="button">默认正负面</button>
+        </div>
       </div>
+      <div id="presetTagBar" class="preset-tag-bar" aria-label="预设标签筛选"></div>
       <div id="presetList" class="library-list"></div>
     </section>
 
@@ -553,6 +562,13 @@
               <option value="logo">角标 Logo</option>
             </select>
           </label>
+          <label class="field compact-field">
+            <span>混合模式</span>
+            <select id="watermarkBlendMode">
+              <option value="source-over">正常</option>
+              <option value="multiply">正片叠底</option>
+            </select>
+          </label>
           <label class="watermark-opacity">
             <span>透明度</span>
             <input id="watermarkOpacity" type="range" min="0" max="100" step="1" value="100" />
@@ -575,7 +591,7 @@
         <details class="settings-fold">
           <summary><span>配置迁移</span></summary>
           <div class="settings-fold-body export-box">
-            <div><p class="settings-fold-note">导出预设、角色锚点、绘图设置、Reference、Vibe / Vibe 预设和水印。Token 与图库不会写进配置文件。</p></div>
+            <div><p class="settings-fold-note">导出预设、角色锚点、绘图设置、Reference、Vibe / Vibe 预设和水印。导入同时兼容 Isolde.nai 配置与智绘姬全部预设 JSON；Token 与图库不会写进配置文件。</p></div>
             <div class="watermark-actions">
               <button id="exportConfigBtn" class="secondary-btn" type="button">导出配置 JSON</button>
               <button id="importConfigBtn" class="secondary-btn" type="button">导入配置 JSON</button>
@@ -720,6 +736,11 @@
         <input id="presetName" required placeholder="例如：透明水彩 / 西幻 CG" />
       </label>
       <label class="field">
+        <span>标签</span>
+        <input id="presetTags" placeholder="例如：V4.5, 男角色, 插画（可多个）" />
+        <small>多个标签用逗号、分号或换行分隔。</small>
+      </label>
+      <label class="field">
         <span>画师串</span>
         <textarea id="presetArtist" rows="4" placeholder="artist:..., 1.2::artist:...::, year 2026, ..."></textarea>
       </label>
@@ -852,6 +873,10 @@
       <label class="field">
         <span>角色锚点词</span>
         <textarea id="anchorPrompt" rows="9" placeholder="1girl, long straight black hair, ..."></textarea>
+      </label>
+      <label class="field">
+        <span>角色负面提示词</span>
+        <textarea id="anchorNegative" rows="5" placeholder="只针对这个角色生效的负面词，例如：extra ears, duplicate accessories, ..."></textarea>
       </label>
       <section class="anchor-outfit-editor">
         <div class="field-head">
