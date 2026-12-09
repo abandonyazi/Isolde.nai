@@ -35,7 +35,7 @@ const els = {
   insertAnchorPromptsBtn: $('insertAnchorPromptsBtn'), insertAnchorMenu: $('insertAnchorMenu'),
   generateBtn: $('generateBtn'), generateLabel: $('generateLabel'), generateSpinner: $('generateSpinner'),
   emptyResult: $('emptyResult'), resultWrap: $('resultWrap'), resultImage: $('resultImage'), deleteResultBtn: $('deleteResultBtn'), saveLink: $('saveLink'), saveWatermarkedBtn: $('saveWatermarkedBtn'), regenBtn: $('regenBtn'), newSeedBtn: $('newSeedBtn'),
-  presetList: $('presetList'), presetTagBar: $('presetTagBar'), batchPresetTagsBtn: $('batchPresetTagsBtn'), presetTagManagerDialog: $('presetTagManagerDialog'), presetTagBatchInput: $('presetTagBatchInput'), addPresetTagsBatchBtn: $('addPresetTagsBatchBtn'), removePresetTagsBatchBtn: $('removePresetTagsBatchBtn'), presetTagSelectedCount: $('presetTagSelectedCount'), selectAllPresetTagsBtn: $('selectAllPresetTagsBtn'), clearPresetTagSelectionBtn: $('clearPresetTagSelectionBtn'), presetTagPresetList: $('presetTagPresetList'), presetTagManagerList: $('presetTagManagerList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), importChatu8Btn: $('importChatu8Btn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetTags: $('presetTags'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
+  presetList: $('presetList'), presetTagBar: $('presetTagBar'), batchPresetTagsBtn: $('batchPresetTagsBtn'), presetTagManagerDialog: $('presetTagManagerDialog'), presetTagBatchInput: $('presetTagBatchInput'), addPresetTagsBatchBtn: $('addPresetTagsBatchBtn'), removePresetTagsBatchBtn: $('removePresetTagsBatchBtn'), presetTagSelectedCount: $('presetTagSelectedCount'), selectAllPresetTagsBtn: $('selectAllPresetTagsBtn'), clearPresetTagSelectionBtn: $('clearPresetTagSelectionBtn'), presetTagPresetList: $('presetTagPresetList'), presetTagManagerList: $('presetTagManagerList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetTags: $('presetTags'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
   defaultPromptDialog: $('defaultPromptDialog'), defaultPromptPositive: $('defaultPromptPositive'), defaultPromptNegative: $('defaultPromptNegative'), saveDefaultPromptBtn: $('saveDefaultPromptBtn'),
   naiInspectDialog: $('naiInspectDialog'), naiInspectFile: $('naiInspectFile'), chooseNaiInspectBtn: $('chooseNaiInspectBtn'), replaceNaiInspectBtn: $('replaceNaiInspectBtn'), naiInspectEmpty: $('naiInspectEmpty'), naiInspectResult: $('naiInspectResult'), naiInspectPreview: $('naiInspectPreview'), naiInspectFileName: $('naiInspectFileName'), naiInspectSource: $('naiInspectSource'), naiInspectPresetName: $('naiInspectPresetName'), naiInspectArtist: $('naiInspectArtist'), naiInspectPositive: $('naiInspectPositive'), naiInspectNegative: $('naiInspectNegative'), naiInspectParams: $('naiInspectParams'), naiInspectUseAsCover: $('naiInspectUseAsCover'), addInspectedPresetBtn: $('addInspectedPresetBtn'),
   anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorNegative: $('anchorNegative'), anchorOutfitList: $('anchorOutfitList'),
@@ -2320,65 +2320,6 @@ async function applyChatu8PresetItems(source,{images={}}={}) {
   showToast('智绘姬导入完成：'+parts.join('，'));
   return {added,overwritten,skipped,covers};
 }
-function collectChatu8Presets() {
-  try {
-    if (window.parent && window.parent !== window) {
-      const host = window.parent.IsoldeNaiHost;
-      if (host && typeof host.getChatu8Presets === 'function') {
-        const snapshot = host.getChatu8Presets();
-        if (snapshot && typeof snapshot === 'object') {
-          const items = Array.isArray(snapshot.items)
-            ? snapshot.items.map((item)=>{
-                const fallback = {
-                  fixedPrompt:item?.artist || '',
-                  fixedPrompt_end:item?.positive || '',
-                  negativePrompt:item?.negative || ''
-                };
-                return mapChatu8PresetSource(
-                  String(item?.name||'').trim(),
-                  item?.sourceData && typeof item.sourceData==='object' ? item.sourceData : fallback
-                );
-              }).filter(item=>item.name)
-            : [];
-          return {
-            found:Boolean(snapshot.found),
-            activeName:String(snapshot.activeName||'').trim(),
-            items
-          };
-        }
-      }
-    }
-  } catch {}
-
-  try {
-    const api = globalThis.SillyTavern || (window.parent && window.parent !== window ? window.parent.SillyTavern : null);
-    const context = api && typeof api.getContext === 'function' ? api.getContext() : null;
-    const root = context?.extensionSettings?.['st-chatu8'];
-    if (!root || typeof root !== 'object' || !root.yushe || typeof root.yushe !== 'object') {
-      return { found:false, activeName:'', items:[] };
-    }
-    return {
-      found:true,
-      activeName:typeof root.yusheid_novelai === 'string' ? root.yusheid_novelai.trim() : '',
-      items:Object.entries(root.yushe).map(([name,value])=>mapChatu8PresetSource(name,value)).filter(item=>item.name)
-    };
-  } catch {
-    return { found:false, activeName:'', items:[] };
-  }
-}
-async function importChatu8Presets() {
-  const source = collectChatu8Presets();
-  if (!source.found) {
-    showToast('没有检测到智绘姬；酒馆导出的 JSON 请在「设置 → 配置迁移 → 一键导入 JSON」导入');
-    return;
-  }
-  if (!source.items.length) {
-    showToast('检测到智绘姬，但里面还没有提示词预设');
-    return;
-  }
-  await applyChatu8PresetItems(source);
-}
-
 function chatu8PayloadLooksUsable(value){
   if(typeof value==='string')return Boolean(value.trim());
   const payload=chatu8NestedPayload(value);
@@ -6014,7 +5955,6 @@ els.regenBtn.addEventListener('click',()=>{
 els.newSeedBtn.addEventListener('click',()=>{els.seed.value=randomSeed();generate({forceSeed:els.seed.value});});
 
 els.inspectNaiBtn?.addEventListener('click',()=>{resetNaiInspector();els.naiInspectDialog.showModal();});
-els.importChatu8Btn?.addEventListener('click',importChatu8Presets);
 els.chooseNaiInspectBtn?.addEventListener('click',()=>els.naiInspectFile?.click());
 els.replaceNaiInspectBtn?.addEventListener('click',()=>els.naiInspectFile?.click());
 els.naiInspectFile?.addEventListener('change',async()=>{
