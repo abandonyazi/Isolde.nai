@@ -3803,7 +3803,7 @@ async function addCustomWatermark(source){
 
     ctx.save();
     ctx.globalAlpha=Math.max(0,Math.min(1,Number(els.watermarkOpacity?.value ?? settings.watermarkOpacity ?? 100)/100));
-    ctx.globalCompositeOperation=(els.watermarkBlendMode?.value||settings.watermarkBlendMode)==='multiply'?'multiply':'source-over';
+    ctx.globalCompositeOperation=(asset?.watermarkBlendMode||els.watermarkBlendMode?.value||settings.watermarkBlendMode)==='multiply'?'multiply':'source-over';
     const mode=resolveWatermarkMode(asset,image,mark);
     if(mode==='overlay'){
       ctx.drawImage(mark,0,0,canvas.width,canvas.height);
@@ -3954,6 +3954,7 @@ async function saveWatermarkAsset(file){
     name:draft.name,
     type:draft.type,
     watermarkMode,
+    watermarkBlendMode:'source-over',
     createdAt:draft.createdAt
   });
   settings.watermarkAssetKey=key;
@@ -3983,6 +3984,10 @@ async function refreshWatermarkUi(){
   if(els.watermarkMode){
     els.watermarkMode.value=currentWatermarkAsset?.watermarkMode||'auto';
     updateWatermarkModeUi();
+  }
+  if(els.watermarkBlendMode){
+    const blend=currentWatermarkAsset?.watermarkBlendMode||settings.watermarkBlendMode||'source-over';
+    els.watermarkBlendMode.value=blend==='multiply'?'multiply':'source-over';
   }
   if(watermarkPreviewUrl){URL.revokeObjectURL(watermarkPreviewUrl);watermarkPreviewUrl=null;}
   const has=Boolean(currentWatermarkAsset?.blob);
@@ -6224,7 +6229,14 @@ els.watermarkOpacity?.addEventListener('input',()=>{
   els.watermarkOpacityValue.textContent=`${els.watermarkOpacity.value}%`;
 });
 els.watermarkOpacity?.addEventListener('change',saveSettings);
-els.watermarkBlendMode?.addEventListener('change',saveSettings);
+els.watermarkBlendMode?.addEventListener('change',async()=>{
+  const watermarkBlendMode=els.watermarkBlendMode.value==='multiply'?'multiply':'source-over';
+  settings.watermarkBlendMode=watermarkBlendMode;
+  saveJson(SETTINGS_KEY,settings);
+  if(!currentWatermarkAsset?.key)return;
+  currentWatermarkAsset={...currentWatermarkAsset,watermarkBlendMode,updatedAt:Date.now()};
+  await putAssetRecord(currentWatermarkAsset);
+});
 els.watermarkScale?.addEventListener('input',()=>{
   setWatermarkScaleDraft(Number(els.watermarkScale.value));
 });
