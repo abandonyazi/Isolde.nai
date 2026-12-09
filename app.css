@@ -1903,3 +1903,61 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
     line-height:1;
   }
 }
+
+
+/* v78: responsive preset cards inside batch Tag manager */
+.preset-tag-preset-list{
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+}
+.preset-tag-preset-option{
+  min-width:0;
+}
+.preset-tag-preset-option>div{
+  min-width:0;
+}
+.preset-tag-preset-option strong,
+.preset-tag-preset-option span{
+  white-space:normal;
+  overflow:visible;
+  text-overflow:clip;
+  overflow-wrap:anywhere;
+}
+@media(max-width:560px){
+  .preset-tag-manager-panel{
+    padding-left:14px;
+    padding-right:14px;
+  }
+  .preset-tag-preset-list{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+    max-height:none;
+    overflow:visible;
+    padding-right:0;
+  }
+  .preset-tag-preset-option{
+    grid-template-columns:18px minmax(0,1fr);
+    gap:7px;
+    align-items:start;
+    padding:9px;
+    border-radius:11px;
+  }
+  .preset-tag-preset-option input{
+    width:16px;
+    height:16px;
+    margin-top:2px;
+  }
+  .preset-tag-preset-option strong{
+    font-size:12px;
+    line-height:1.35;
+  }
+  .preset-tag-preset-option span{
+    margin-top:3px;
+    font-size:10px;
+    line-height:1.35;
+  }
+}
+@media(max-width:350px){
+  .preset-tag-preset-list{
+    grid-template-columns:1fr;
+  }
+}
