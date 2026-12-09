@@ -1948,11 +1948,20 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
   padding:10px;
   border:1px solid var(--line);
   border-radius:13px;
-  background:rgba(247,250,253,.64);
+  background:var(--card);
+  transition:background-color .16s ease,border-color .16s ease;
 }
 .preset-tag-select-row.selected{
-  border-color:rgba(97,128,157,.30);
+  border-color:rgba(97,128,157,.23);
   background:var(--accent-soft);
+}
+.preset-tag-select-row.selected .preset-tag-select-copy strong{
+  color:var(--accent-strong);
+  font-weight:650;
+}
+.preset-tag-select-row.selected .preset-tag-select-copy span{
+  color:var(--accent-strong);
+  opacity:.78;
 }
 .preset-tag-select-row>input{
   flex:0 0 auto;
@@ -1961,6 +1970,7 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
   min-height:0;
   padding:0;
   margin:0;
+  accent-color:var(--accent);
 }
 .preset-tag-select-copy{min-width:0}
 .preset-tag-select-copy strong{
@@ -1990,7 +2000,7 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
   padding:9px 10px;
   border:1px solid var(--line);
   border-radius:13px;
-  background:rgba(247,250,253,.64);
+  background:var(--card);
 }
 .preset-tag-manage-main{
   display:grid;
@@ -2036,4 +2046,15 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
     width:100%;
     justify-content:flex-end;
   }
+}
+
+
+/* v80: match batch Tag selection contrast to selected character chips */
+:root[data-theme="dark"] .preset-tag-select-row,
+:root[data-theme="dark"] .preset-tag-manage-row{
+  background:rgba(24,35,46,.88);
+}
+:root[data-theme="dark"] .preset-tag-select-row.selected{
+  background:var(--accent-soft);
+  border-color:rgba(131,166,194,.32);
 }
