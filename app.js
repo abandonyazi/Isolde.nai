@@ -71,7 +71,7 @@ let galleryBatchMode = false;
 let selectedGalleryIds = new Set();
 let galleryPage = 1;
 let galleryPresetFilter = '';
-let presetTagFilter = '';
+let presetTagFilters = new Set();
 let galleryFilteredIds = [];
 let galleryBrowseMode = localStorage.getItem(GALLERY_BROWSE_MODE_KEY) === 'continuous' ? 'continuous' : 'paged';
 let galleryViewerItems = [];
@@ -1388,7 +1388,7 @@ function renderPresetTagBar() {
   const host = els.presetTagBar;
   if (!host) return;
   const tags = allPresetTags();
-  if (presetTagFilter && !tags.includes(presetTagFilter)) presetTagFilter = '';
+  presetTagFilters = new Set([...presetTagFilters].filter(tag=>tags.includes(tag)));
   host.replaceChildren();
   if (!tags.length) {
     host.classList.add('hidden');
@@ -1400,9 +1400,17 @@ function renderPresetTagBar() {
     button.type = 'button';
     button.className = 'preset-tag-chip';
     button.textContent = label;
-    button.classList.toggle('active', presetTagFilter === value);
+    const isAll = value === '';
+    button.classList.toggle('active', isAll ? presetTagFilters.size === 0 : presetTagFilters.has(value));
+    button.setAttribute('aria-pressed', String(isAll ? presetTagFilters.size === 0 : presetTagFilters.has(value)));
     button.addEventListener('click', () => {
-      presetTagFilter = value;
+      if (isAll) {
+        presetTagFilters.clear();
+      } else if (presetTagFilters.has(value)) {
+        presetTagFilters.delete(value);
+      } else {
+        presetTagFilters.add(value);
+      }
       renderPresetLibrary();
     });
     return button;
@@ -2565,8 +2573,12 @@ async function renderPresetLibrary() {
 
   const coverAssets=await listLocalAssets('preset-cover:').catch(()=>[]);
   const coverMap=new Map(coverAssets.map(item=>[String(item.key||''),item]));
-  const visiblePresets=presetTagFilter
-    ? presets.filter(preset=>normalizePresetTags(preset.tags).includes(presetTagFilter))
+  const activeTagFilters=[...presetTagFilters];
+  const visiblePresets=activeTagFilters.length
+    ? presets.filter(preset=>{
+        const tags=normalizePresetTags(preset.tags);
+        return activeTagFilters.every(tag=>tags.includes(tag));
+      })
     : presets;
 
   for (const p of visiblePresets) {
@@ -2632,7 +2644,7 @@ async function renderPresetLibrary() {
         tagButton.addEventListener('pointerdown',event=>event.stopPropagation());
         tagButton.addEventListener('click',event=>{
           event.stopPropagation();
-          presetTagFilter=tag;
+          presetTagFilters.add(tag);
           renderPresetLibrary();
         });
         tagBox.appendChild(tagButton);
@@ -2654,7 +2666,7 @@ async function renderPresetLibrary() {
   if(!visiblePresets.length){
     const note=document.createElement('div');
     note.className='empty-note';
-    note.textContent=presetTagFilter?'这个标签下还没有预设。':'还没有预设。';
+    note.textContent=presetTagFilters.size?'没有同时满足这些标签的预设。':'还没有预设。';
     els.presetList.appendChild(note);
   }
 }
