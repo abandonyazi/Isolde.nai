@@ -2326,7 +2326,7 @@ async function importChatu8PresetFile(file) {
   }
 }
 
-function currentGenerationSettings() {function currentGenerationSettings() {
+function currentGenerationSettings() {
   return {
     model: els.model.value,
     sampler: els.sampler.value,
@@ -2670,7 +2670,7 @@ async function renderPresetLibrary() {
   }
 }
 
-async function openPresetEditor(p=null) {async function openPresetEditor(p=null) {
+async function openPresetEditor(p=null) {
   els.presetDialogTitle.textContent = p ? '编辑预设' : '新增预设';
   els.presetId.value = p?.id || '';
   els.presetName.value = p?.name || '';
@@ -4166,7 +4166,7 @@ async function importPortableConfig(file){
   }
 }
 
-async function renderVibePresets(async function renderVibePresets(selectedKey=''){
+async function renderVibePresets(selectedKey=''){
   const items=await listLocalAssets('vibe-preset:');
   const previous=selectedKey||els.vibePresetSelect.value||'';
   els.vibePresetSelect.innerHTML='<option value="">未选择预设</option>';
