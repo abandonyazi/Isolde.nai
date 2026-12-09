@@ -35,7 +35,7 @@ const els = {
   insertAnchorPromptsBtn: $('insertAnchorPromptsBtn'), insertAnchorMenu: $('insertAnchorMenu'),
   generateBtn: $('generateBtn'), generateLabel: $('generateLabel'), generateSpinner: $('generateSpinner'),
   emptyResult: $('emptyResult'), resultWrap: $('resultWrap'), resultImage: $('resultImage'), deleteResultBtn: $('deleteResultBtn'), saveLink: $('saveLink'), saveWatermarkedBtn: $('saveWatermarkedBtn'), regenBtn: $('regenBtn'), newSeedBtn: $('newSeedBtn'),
-  presetList: $('presetList'), presetTagBar: $('presetTagBar'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), importChatu8Btn: $('importChatu8Btn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetTags: $('presetTags'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
+  presetList: $('presetList'), presetTagBar: $('presetTagBar'), batchPresetTagsBtn: $('batchPresetTagsBtn'), presetTagManagerDialog: $('presetTagManagerDialog'), presetTagBatchInput: $('presetTagBatchInput'), addPresetTagsBatchBtn: $('addPresetTagsBatchBtn'), removePresetTagsBatchBtn: $('removePresetTagsBatchBtn'), presetTagSelectedCount: $('presetTagSelectedCount'), selectAllPresetTagsBtn: $('selectAllPresetTagsBtn'), clearPresetTagSelectionBtn: $('clearPresetTagSelectionBtn'), presetTagPresetList: $('presetTagPresetList'), presetTagManagerList: $('presetTagManagerList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), importChatu8Btn: $('importChatu8Btn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetTags: $('presetTags'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
   defaultPromptDialog: $('defaultPromptDialog'), defaultPromptPositive: $('defaultPromptPositive'), defaultPromptNegative: $('defaultPromptNegative'), saveDefaultPromptBtn: $('saveDefaultPromptBtn'),
   naiInspectDialog: $('naiInspectDialog'), naiInspectFile: $('naiInspectFile'), chooseNaiInspectBtn: $('chooseNaiInspectBtn'), replaceNaiInspectBtn: $('replaceNaiInspectBtn'), naiInspectEmpty: $('naiInspectEmpty'), naiInspectResult: $('naiInspectResult'), naiInspectPreview: $('naiInspectPreview'), naiInspectFileName: $('naiInspectFileName'), naiInspectSource: $('naiInspectSource'), naiInspectPresetName: $('naiInspectPresetName'), naiInspectArtist: $('naiInspectArtist'), naiInspectPositive: $('naiInspectPositive'), naiInspectNegative: $('naiInspectNegative'), naiInspectParams: $('naiInspectParams'), naiInspectUseAsCover: $('naiInspectUseAsCover'), addInspectedPresetBtn: $('addInspectedPresetBtn'),
   anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorNegative: $('anchorNegative'), anchorOutfitList: $('anchorOutfitList'),
@@ -72,6 +72,7 @@ let selectedGalleryIds = new Set();
 let galleryPage = 1;
 let galleryPresetFilter = '';
 let presetTagFilters = new Set();
+let selectedPresetTagIds = new Set();
 let galleryFilteredIds = [];
 let galleryBrowseMode = localStorage.getItem(GALLERY_BROWSE_MODE_KEY) === 'continuous' ? 'continuous' : 'paged';
 let galleryViewerItems = [];
@@ -1418,6 +1419,60 @@ function renderPresetTagBar() {
   host.appendChild(makeTagButton('全部', ''));
   tags.forEach(tag=>host.appendChild(makeTagButton(tag,tag)));
 }
+
+function updatePresetTagSelectedCount() {
+  if(els.presetTagSelectedCount) els.presetTagSelectedCount.textContent='已选 '+selectedPresetTagIds.size+' 个预设';
+}
+function renderPresetTagBatchList() {
+  const host=els.presetTagPresetList;if(!host)return;
+  selectedPresetTagIds=new Set([...selectedPresetTagIds].filter(id=>presets.some(p=>p.id===id)));
+  host.replaceChildren();
+  if(!presets.length){const n=document.createElement('div');n.className='empty-note';n.textContent='还没有预设';host.appendChild(n);updatePresetTagSelectedCount();return;}
+  for(const preset of presets){
+    const label=document.createElement('label');label.className='preset-tag-preset-option';
+    const input=document.createElement('input');input.type='checkbox';input.value=preset.id;input.checked=selectedPresetTagIds.has(preset.id);
+    const copy=document.createElement('div'),name=document.createElement('strong'),tags=document.createElement('span');
+    name.textContent=preset.name||'未命名预设';
+    const current=normalizePresetTags(preset.tags);tags.textContent=current.length?current.join(' · '):'暂无 Tag';
+    copy.append(name,tags);
+    input.addEventListener('change',()=>{if(input.checked)selectedPresetTagIds.add(preset.id);else selectedPresetTagIds.delete(preset.id);label.classList.toggle('selected',input.checked);updatePresetTagSelectedCount();});
+    label.classList.toggle('selected',input.checked);label.append(input,copy);host.appendChild(label);
+  }
+  updatePresetTagSelectedCount();
+}
+function presetTagUsageCount(tag){return presets.reduce((n,p)=>n+(normalizePresetTags(p.tags).includes(tag)?1:0),0);}
+function persistPresetTagChanges(message='Tag 已更新'){
+  saveJson(PRESETS_KEY,presets);renderPresetSelect();renderPresetLibrary();renderPresetTagBatchList();renderPresetTagManagerList();updateAssembly();if(message)showToast(message);
+}
+function renamePresetTagEverywhere(oldTag,newTag){
+  const next=normalizePresetTags(newTag)[0]||'';if(!next){showToast('Tag 名称不能为空');return false;}if(next===oldTag)return true;
+  for(const preset of presets){preset.tags=normalizePresetTags(normalizePresetTags(preset.tags).map(tag=>tag===oldTag?next:tag));preset.updatedAt=Date.now();}
+  if(presetTagFilters.has(oldTag)){presetTagFilters.delete(oldTag);presetTagFilters.add(next);}
+  persistPresetTagChanges('Tag 已改名');return true;
+}
+function deletePresetTagEverywhere(tag){
+  const count=presetTagUsageCount(tag);if(!confirm('删除 Tag「'+tag+'」？\n会从 '+count+' 个预设中移除。'))return;
+  for(const preset of presets){preset.tags=normalizePresetTags(preset.tags).filter(item=>item!==tag);preset.updatedAt=Date.now();}
+  presetTagFilters.delete(tag);persistPresetTagChanges('Tag 已删除');
+}
+function renderPresetTagManagerList(){
+  const host=els.presetTagManagerList;if(!host)return;host.replaceChildren();const tags=allPresetTags();
+  if(!tags.length){const n=document.createElement('div');n.className='empty-note';n.textContent='还没有 Tag';host.appendChild(n);return;}
+  for(const tag of tags){
+    const row=document.createElement('div');row.className='preset-tag-manage-row';
+    const input=document.createElement('input');input.value=tag;
+    const count=document.createElement('span');count.className='preset-tag-use-count';count.textContent=presetTagUsageCount(tag)+' 个预设';
+    row.append(input,count,makeButton('保存','small-btn',()=>{if(renamePresetTagEverywhere(tag,input.value.trim()))input.blur();}),makeButton('删除','small-btn danger',()=>deletePresetTagEverywhere(tag)));
+    host.appendChild(row);
+  }
+}
+function openPresetTagManager(){selectedPresetTagIds.clear();if(els.presetTagBatchInput)els.presetTagBatchInput.value='';renderPresetTagBatchList();renderPresetTagManagerList();els.presetTagManagerDialog?.showModal();}
+function applyBatchPresetTags(mode){
+  const tags=normalizePresetTags(els.presetTagBatchInput?.value||'');if(!tags.length){showToast('先写 Tag');els.presetTagBatchInput?.focus();return;}if(!selectedPresetTagIds.size){showToast('先选择预设');return;}
+  for(const preset of presets){if(!selectedPresetTagIds.has(preset.id))continue;const current=normalizePresetTags(preset.tags);preset.tags=mode==='remove'?current.filter(tag=>!tags.includes(tag)):normalizePresetTags([...current,...tags]);preset.updatedAt=Date.now();}
+  persistPresetTagChanges(mode==='remove'?'已批量移除 Tag':'已批量添加 Tag');
+}
+
 function renderPresetSelect() {
   const current = settings.presetId && presets.some(p=>p.id===settings.presetId) ? settings.presetId : (els.presetSelect.value || presets[0]?.id || '');
   els.presetSelect.innerHTML = '';
@@ -2076,253 +2131,63 @@ function renderInlineSort(host, mode) {
   });
 }
 
-function mapChatu8PresetSource(name, value) {
-  const raw = value && typeof value === 'object' ? clonePortableValue(value) : {};
-  const read = (...keys) => {
-    for (const key of keys) {
-      if (raw[key] !== undefined && raw[key] !== null && raw[key] !== '') return raw[key];
-    }
-    return undefined;
-  };
-  const tagSource = read('tags','tag','categories','category');
-  const generationInput = {
-    model: read('model','novelaiModel','naiModel','modelName'),
-    sampler: read('sampler','sampler_name','samplerName'),
-    steps: read('steps','step'),
-    cfg: read('cfg','scale','cfgScale','cfg_scale','guidanceScale','guidance_scale'),
-    cfgRescale: read('cfgRescale','cfg_rescale','guidanceRescale','guidance_rescale')
-  };
-  const hasGeneration = Object.values(generationInput).some(value=>value !== undefined);
-  return {
-    name: String(name || '').trim(),
-    artist: typeof raw.fixedPrompt === 'string' ? raw.fixedPrompt.trim() : '',
-    positive: typeof raw.fixedPrompt_end === 'string' ? raw.fixedPrompt_end.trim() : '',
-    negative: typeof raw.negativePrompt === 'string' ? raw.negativePrompt.trim() : '',
-    previewImageId: String(raw.previewImageId || '').trim(),
-    hasTags: tagSource !== undefined,
-    tags: normalizePresetTags(tagSource),
-    hasGeneration,
-    generation: hasGeneration ? normalizedPresetGeneration(generationInput) : null,
-    sourceData: raw
-  };
-}
-function samePortableValue(a,b) {
-  try { return JSON.stringify(a) === JSON.stringify(b); }
-  catch { return false; }
-}
-function mergeChatu8Preset(existing,item) {
-  const next = {
-    ...(existing || {}),
-    id: existing?.id || uid('preset'),
-    name: item.name,
-    artist: item.artist,
-    positive: item.positive,
-    negative: item.negative,
-    importedFrom: 'st-chatu8',
-    sourceData: clonePortableValue(item.sourceData),
-    updatedAt: Date.now()
-  };
-  if (item.hasTags) next.tags = item.tags;
-  else next.tags = normalizePresetTags(next.tags);
-  if (item.hasGeneration) next.generation = item.generation;
-  return next;
-}
-function chatu8PresetSame(existing,item) {
-  if (!existing) return false;
-  if (String(existing.artist || '').trim() !== item.artist) return false;
-  if (String(existing.positive || '').trim() !== item.positive) return false;
-  if (String(existing.negative || '').trim() !== item.negative) return false;
-  if (item.hasTags && !samePortableValue(normalizePresetTags(existing.tags),item.tags)) return false;
-  if (item.hasGeneration && !samePortableValue(normalizedPresetGeneration(existing.generation),item.generation)) return false;
-  return samePortableValue(existing.sourceData || {}, item.sourceData || {});
-}
-function chatu8ImageBlob(value) {
-  if (value instanceof Blob) return value;
-  const text = String(value || '').trim();
-  if (!text.startsWith('data:')) return null;
-  const comma = text.indexOf(',');
-  if (comma < 0) return null;
-  const header = text.slice(0,comma);
-  const payload = text.slice(comma+1);
-  const mime = (header.match(/^data:([^;,]+)/i)?.[1] || 'image/png').toLowerCase();
-  try {
-    if (header.includes(';base64')) {
-      const binary = atob(payload);
-      const bytes = new Uint8Array(binary.length);
-      for (let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
-      return new Blob([bytes],{type:mime});
-    }
-    return new Blob([decodeURIComponent(payload)],{type:mime});
-  } catch {
-    return null;
-  }
-}
-async function importChatu8Cover(item,presetId,images) {
-  if (!item?.previewImageId || !images || typeof images !== 'object') return false;
-  const source = images[item.previewImageId];
-  const blob = chatu8ImageBlob(source);
-  if (!(blob instanceof Blob) || !String(blob.type||'').startsWith('image/')) return false;
-  try {
-    const cover = await compressPresetCover(blob);
-    await putLocalAsset(presetCoverAssetKey(presetId),cover,{
-      name:(item.name||'preset')+'-chatu8-cover.jpg',
-      type:'image/jpeg'
-    });
-    return true;
-  } catch (error) {
-    console.warn('[Isolde.nai] 智绘姬预设封面导入失败',error);
-    return false;
-  }
-}
-async function applyChatu8PresetItems(source,{images={}}={}) {
-  const items = Array.isArray(source?.items) ? source.items.filter(item=>item?.name) : [];
-  if (!items.length) {
-    showToast('没有找到可导入的智绘姬提示词预设');
-    return {added:0,overwritten:0,skipped:0,covers:0};
-  }
 
-  let added=0, overwritten=0, skipped=0;
-  const plan = items.map((item) => {
-    const existing = presets.find((preset) => preset.name === item.name);
-    if (!existing) return { state:'add', item, existing:null };
-    return { state:chatu8PresetSame(existing,item)?'skip':'overwrite', item, existing };
-  });
-  for (const entry of plan) {
-    if (entry.state === 'add') added++;
-    else if (entry.state === 'overwrite') overwritten++;
-    else skipped++;
-  }
-
-  const message = [
-    '导入智绘姬提示词预设？',
-    added ? '新增 ' + added + ' 个' : '',
-    overwritten ? '同名覆盖 ' + overwritten + ' 个' : '',
-    skipped ? '相同跳过 ' + skipped + ' 个' : '',
-    '会完整保留原始预设字段；能映射到 Isolde.nai 的字段会直接生效。',
-    Object.keys(images||{}).length ? '文件中的预览图会同步转成预设封面。' : ''
-  ].filter(Boolean).join('\n');
-  if (!confirm(message)) return {added:0,overwritten:0,skipped:0,covers:0,cancelled:true};
-
-  const importedIds = new Map();
-  for (const entry of plan) {
-    if (entry.state === 'skip') {
-      importedIds.set(entry.item.name,entry.existing.id);
-      continue;
-    }
-    const merged = mergeChatu8Preset(entry.existing,entry.item);
-    if (entry.existing) {
-      const index = presets.findIndex(preset=>preset.id===entry.existing.id);
-      if (index >= 0) presets[index] = merged;
-    } else {
-      presets.unshift(merged);
-    }
-    importedIds.set(entry.item.name,merged.id);
-  }
-
-  saveJson(PRESETS_KEY,presets);
-  let covers=0;
-  for (const entry of plan) {
-    const id = importedIds.get(entry.item.name);
-    if (id && await importChatu8Cover(entry.item,id,images)) covers++;
-  }
-
-  const activeId = source.activeName ? importedIds.get(source.activeName) : '';
-  if (activeId) settings.presetId = activeId;
-  renderPresetSelect();
-  if (activeId) els.presetSelect.value = activeId;
-  await renderPresetLibrary();
-  updateAssembly();
-
-  const parts=[];
-  if(added)parts.push('新增 '+added);
-  if(overwritten)parts.push('覆盖 '+overwritten);
-  if(skipped)parts.push('跳过 '+skipped);
-  if(covers)parts.push('封面 '+covers);
-  if(activeId)parts.push('已切到智绘姬当前预设');
-  showToast('智绘姬导入完成：'+parts.join('，'));
-  return {added,overwritten,skipped,covers};
+function chatu8PlainObject(value){return Boolean(value&&typeof value==='object'&&!Array.isArray(value));}
+function chatu8RecordName(value,index,fallback=''){
+  if(chatu8PlainObject(value)){for(const key of ['name','presetName','title','label','key','id']){const text=String(value[key]??'').trim();if(text)return text.slice(0,120);}}
+  return String(fallback||('预设 '+(index+1))).trim().slice(0,120);
 }
-function collectChatu8Presets() {
-  try {
-    if (window.parent && window.parent !== window) {
-      const host = window.parent.IsoldeNaiHost;
-      if (host && typeof host.getChatu8Presets === 'function') {
-        const snapshot = host.getChatu8Presets();
-        if (snapshot && typeof snapshot === 'object') {
-          const items = Array.isArray(snapshot.items)
-            ? snapshot.items.map((item)=>{
-                const fallback = {
-                  fixedPrompt:item?.artist || '',
-                  fixedPrompt_end:item?.positive || '',
-                  negativePrompt:item?.negative || ''
-                };
-                return mapChatu8PresetSource(
-                  String(item?.name||'').trim(),
-                  item?.sourceData && typeof item.sourceData==='object' ? item.sourceData : fallback
-                );
-              }).filter(item=>item.name)
-            : [];
-          return {
-            found:Boolean(snapshot.found),
-            activeName:String(snapshot.activeName||'').trim(),
-            items
-          };
-        }
-      }
-    }
-  } catch {}
+function chatu8NestedPayload(value){
+  if(!chatu8PlainObject(value))return value;
+  for(const key of ['preset','value','config','payload','content']){if(chatu8PlainObject(value[key])||typeof value[key]==='string')return value[key];}
+  if(chatu8PlainObject(value.data)){const own=Object.keys(value).filter(k=>k!=='data');if(own.every(k=>['name','presetName','title','label','key','id'].includes(k)))return value.data;}
+  return value;
+}
+function chatu8StringField(source,keys){if(!chatu8PlainObject(source))return '';for(const key of keys){const value=source[key];if(typeof value==='string'&&value.trim())return value.trim();}return '';}
+function chatu8AnyUsefulText(source){
+  if(typeof source==='string')return source.trim();if(!chatu8PlainObject(source))return '';
+  const ignored=new Set(['name','presetName','title','label','key','id','description','note','notes','previewImageId','imageId','coverImageId']);
+  for(const [key,value] of Object.entries(source)){if(ignored.has(key))continue;if(typeof value==='string'&&value.trim())return value.trim();}
+  return '';
+}
+function mapChatu8PresetSource(name,value){
+  const original=value,payload=chatu8NestedPayload(value),raw=chatu8PlainObject(payload)?clonePortableValue(payload):{},sourceData=clonePortableValue(original);
+  const artist=typeof payload==='string'?payload.trim():chatu8StringField(raw,['fixedPrompt','artist','artists','artistPrompt','artist_prompt','prefixPrompt','promptPrefix','prefix','prePrompt','fixed']);
+  const positive=chatu8StringField(raw,['fixedPrompt_end','positive','positivePrompt','positive_prompt','postfixPrompt','promptSuffix','suffixPrompt','postPrompt','suffix']);
+  const negative=chatu8StringField(raw,['negativePrompt','negative','negative_prompt','uc','undesired','undesiredContent']);
+  const fallbackText=!artist&&!positive&&!negative?chatu8AnyUsefulText(raw):'';
+  const tagSource=raw.tags??raw.tag??raw.categories??raw.category;
+  const read=(...keys)=>{for(const key of keys){if(raw[key]!==undefined&&raw[key]!==null&&raw[key]!=='')return raw[key];}return undefined;};
+  const generationInput={model:read('model','novelaiModel','naiModel','modelName'),sampler:read('sampler','sampler_name','samplerName'),steps:read('steps','step'),cfg:read('cfg','scale','cfgScale','cfg_scale','guidanceScale','guidance_scale'),cfgRescale:read('cfgRescale','cfg_rescale','guidanceRescale','guidance_rescale')};
+  const hasGeneration=Object.values(generationInput).some(v=>v!==undefined);
+  return {name:String(name||'').trim(),artist:artist||fallbackText,positive,negative,previewImageId:String(read('previewImageId','imageId','coverImageId')||'').trim(),hasTags:tagSource!==undefined,tags:normalizePresetTags(tagSource),hasGeneration,generation:hasGeneration?normalizedPresetGeneration(generationInput):null,sourceData};
+}
+function chatu8PayloadLooksUsable(value){
+  if(typeof value==='string')return Boolean(value.trim());const payload=chatu8NestedPayload(value);if(typeof payload==='string')return Boolean(payload.trim());if(!chatu8PlainObject(payload))return false;
+  const mapped=mapChatu8PresetSource('probe',value);return Boolean(mapped.artist||mapped.positive||mapped.negative||mapped.previewImageId||mapped.hasGeneration||mapped.hasTags);
+}
+function chatu8EntriesFromContainer(container){
+  if(Array.isArray(container))return container.map((value,index)=>[chatu8RecordName(value,index),value]).filter(([,value])=>chatu8PayloadLooksUsable(value));
+  if(!chatu8PlainObject(container))return [];
+  const meta=new Set(['images','image','assets','settings','version','kind','exportedAt','activeName','yusheid_novelai','metadata','meta']);
+  return Object.entries(container).filter(([name])=>!meta.has(name)).filter(([name,value])=>String(name||'').trim()&&chatu8PayloadLooksUsable(value));
+}
+function chatu8CandidateContainers(raw){
+  const out=[],seen=new Set();const add=(value,label)=>{if((!Array.isArray(value)&&!chatu8PlainObject(value))||seen.has(value))return;seen.add(value);out.push({value,label});};
+  add(raw?.presets,'presets');add(raw?.yushe,'yushe');add(raw?.data?.presets,'data.presets');add(raw?.data?.yushe,'data.yushe');add(raw?.settings?.presets,'settings.presets');add(raw?.settings?.yushe,'settings.yushe');add(raw?.extensionSettings?.['st-chatu8']?.yushe,'extensionSettings.st-chatu8.yushe');add(raw?.['st-chatu8']?.yushe,'st-chatu8.yushe');add(raw?.data,'data');add(raw,'root');return out;
+}
+function chatu8ImageMap(raw){return [raw?.images,raw?.data?.images,raw?.assets?.images,raw?.settings?.images].find(v=>chatu8PlainObject(v))||{};}
+function chatu8BundleSource(raw){
+  if((!chatu8PlainObject(raw)&&!Array.isArray(raw)))return null;
+  const candidates=chatu8CandidateContainers(raw).map(c=>({...c,entries:chatu8EntriesFromContainer(c.value)})).filter(c=>c.entries.length);
+  if(!candidates.length)return null;candidates.sort((a,b)=>b.entries.length-a.entries.length);const chosen=candidates[0];
+  const items=chosen.entries.map(([name,value],index)=>mapChatu8PresetSource(chatu8RecordName(value,index,name),value)).filter(item=>item.name&&(item.artist||item.positive||item.negative||item.hasGeneration||item.hasTags||item.previewImageId));
+  if(!items.length)return null;
+  const activeName=String(raw?.activeName||raw?.yusheid_novelai||raw?.data?.activeName||raw?.settings?.yusheid_novelai||'').trim();
+  return {found:true,activeName,items,images:chatu8ImageMap(raw),sourceShape:chosen.label};
+}
+async function importChatu8PresetBundle(raw){const source=chatu8BundleSource(raw);if(!source)throw new Error('这个 JSON 里没有找到可转换的画师串预设');return await applyChatu8PresetItems(source,{images:source.images});}
 
-  try {
-    const api = globalThis.SillyTavern || (window.parent && window.parent !== window ? window.parent.SillyTavern : null);
-    const context = api && typeof api.getContext === 'function' ? api.getContext() : null;
-    const root = context?.extensionSettings?.['st-chatu8'];
-    if (!root || typeof root !== 'object' || !root.yushe || typeof root.yushe !== 'object') {
-      return { found:false, activeName:'', items:[] };
-    }
-    return {
-      found:true,
-      activeName:typeof root.yusheid_novelai === 'string' ? root.yusheid_novelai.trim() : '',
-      items:Object.entries(root.yushe).map(([name,value])=>mapChatu8PresetSource(name,value)).filter(item=>item.name)
-    };
-  } catch {
-    return { found:false, activeName:'', items:[] };
-  }
-}
-async function importChatu8Presets() {
-  const source = collectChatu8Presets();
-  if (!source.found) {
-    showToast('没有检测到智绘姬；酒馆导出的 JSON 请在「设置 → 配置迁移 → 一键导入 JSON」导入');
-    return;
-  }
-  if (!source.items.length) {
-    showToast('检测到智绘姬，但里面还没有提示词预设');
-    return;
-  }
-  await applyChatu8PresetItems(source);
-}
-function chatu8BundleSource(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const root = raw.presets && typeof raw.presets === 'object' && !Array.isArray(raw.presets)
-    ? raw.presets
-    : raw;
-  const entries = Object.entries(root).filter(([name,value])=>
-    String(name||'').trim() &&
-    value && typeof value==='object' && !Array.isArray(value) &&
-    ['fixedPrompt','fixedPrompt_end','negativePrompt','previewImageId'].some(key=>Object.prototype.hasOwnProperty.call(value,key))
-  );
-  if (!entries.length) return null;
-  return {
-    found:true,
-    activeName:String(raw.activeName||raw.yusheid_novelai||'').trim(),
-    items:entries.map(([name,value])=>mapChatu8PresetSource(name,value)),
-    images:raw.images && typeof raw.images==='object' && !Array.isArray(raw.images) ? raw.images : {}
-  };
-}
-async function importChatu8PresetBundle(raw) {
-  const source = chatu8BundleSource(raw);
-  if (!source) throw new Error('没有识别到智绘姬提示词预设');
-  return await applyChatu8PresetItems(source,{images:source.images});
-}
 function currentGenerationSettings() {
   return {
     model: els.model.value,
@@ -5949,6 +5814,11 @@ els.removePresetCoverBtn?.addEventListener('click',()=>{
   setPresetCoverPreview(null);
 });
 els.sortPresetsBtn?.addEventListener('click',()=>enterSortMode('presets'));
+els.batchPresetTagsBtn?.addEventListener('click',openPresetTagManager);
+els.addPresetTagsBatchBtn?.addEventListener('click',()=>applyBatchPresetTags('add'));
+els.removePresetTagsBatchBtn?.addEventListener('click',()=>applyBatchPresetTags('remove'));
+els.selectAllPresetTagsBtn?.addEventListener('click',()=>{selectedPresetTagIds=new Set(presets.map(p=>p.id));renderPresetTagBatchList();});
+els.clearPresetTagSelectionBtn?.addEventListener('click',()=>{selectedPresetTagIds.clear();renderPresetTagBatchList();});
 els.defaultPromptBtn?.addEventListener('click',openDefaultPromptEditor);
 els.saveDefaultPromptBtn?.addEventListener('click',saveDefaultPromptEditor);
 els.savePresetBtn.addEventListener('click',async()=>{

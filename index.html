@@ -407,6 +407,7 @@
         </div>
         <div class="page-head-actions">
           <button id="sortPresetsBtn" class="secondary-btn desktop-sort-entry" type="button">排序</button>
+          <button id="batchPresetTagsBtn" class="secondary-btn" type="button">批量 Tag</button>
           <button id="importChatu8Btn" class="secondary-btn" type="button">导入智绘姬</button>
           <button id="inspectNaiBtn" class="secondary-btn" type="button">解析 NAI 图片</button>
           <button id="addPresetBtn" class="primary-btn" type="button">新增预设</button>
@@ -710,6 +711,31 @@
     </div>
   </dialog>
 
+  <dialog id="presetTagManagerDialog" class="modal">
+    <div class="modal-panel preset-tag-manager-panel">
+      <div class="modal-head">
+        <div><p class="kicker">Preset Tags</p><h2>批量管理 Tag</h2></div>
+        <button class="icon-btn" type="button" data-close="presetTagManagerDialog">×</button>
+      </div>
+      <label class="field">
+        <span>要批量处理的 Tag</span>
+        <input id="presetTagBatchInput" placeholder="例如：V4.5，男角色，插画" />
+        <small>支持全角 / 半角逗号、分号和换行，可一次写多个。</small>
+      </label>
+      <div class="preset-tag-batch-actions">
+        <button id="addPresetTagsBatchBtn" class="primary-btn" type="button">批量添加</button>
+        <button id="removePresetTagsBatchBtn" class="secondary-btn" type="button">批量移除</button>
+      </div>
+      <div class="preset-tag-select-head">
+        <strong id="presetTagSelectedCount">已选 0 个预设</strong>
+        <div><button id="selectAllPresetTagsBtn" class="text-btn" type="button">全选</button><button id="clearPresetTagSelectionBtn" class="text-btn" type="button">清空</button></div>
+      </div>
+      <div id="presetTagPresetList" class="preset-tag-preset-list"></div>
+      <div class="preset-tag-manage-head"><div><strong>管理已有 Tag</strong><span>改名会同步替换所有预设；删除会从全部预设移除。</span></div></div>
+      <div id="presetTagManagerList" class="preset-tag-manager-list"></div>
+    </div>
+  </dialog>
+
   <dialog id="presetDialog" class="modal">
     <form id="presetForm" class="modal-panel">
       <div class="modal-head">
@@ -981,6 +1007,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=124"></script>
+  <script type="module" src="./app.js?v=125"></script>
 </body>
 </html>
