@@ -1429,9 +1429,10 @@ function renderPresetTagBatchList() {
   host.replaceChildren();
   if(!presets.length){const n=document.createElement('div');n.className='empty-note';n.textContent='还没有预设';host.appendChild(n);updatePresetTagSelectedCount();return;}
   for(const preset of presets){
-    const label=document.createElement('label');label.className='preset-tag-preset-option';
+    const label=document.createElement('label');label.className='preset-tag-select-row';
     const input=document.createElement('input');input.type='checkbox';input.value=preset.id;input.checked=selectedPresetTagIds.has(preset.id);
-    const copy=document.createElement('div'),name=document.createElement('strong'),tags=document.createElement('span');
+    const copy=document.createElement('div');copy.className='preset-tag-select-copy';
+    const name=document.createElement('strong'),tags=document.createElement('span');
     name.textContent=preset.name||'未命名预设';
     const current=normalizePresetTags(preset.tags);tags.textContent=current.length?current.join(' · '):'暂无 Tag';
     copy.append(name,tags);
@@ -1460,9 +1461,13 @@ function renderPresetTagManagerList(){
   if(!tags.length){const n=document.createElement('div');n.className='empty-note';n.textContent='还没有 Tag';host.appendChild(n);return;}
   for(const tag of tags){
     const row=document.createElement('div');row.className='preset-tag-manage-row';
+    const main=document.createElement('div');main.className='preset-tag-manage-main';
     const input=document.createElement('input');input.value=tag;
     const count=document.createElement('span');count.className='preset-tag-use-count';count.textContent=presetTagUsageCount(tag)+' 个预设';
-    row.append(input,count,makeButton('保存','small-btn',()=>{if(renamePresetTagEverywhere(tag,input.value.trim()))input.blur();}),makeButton('删除','small-btn danger',()=>deletePresetTagEverywhere(tag)));
+    main.append(input,count);
+    const actions=document.createElement('div');actions.className='preset-tag-manage-actions';
+    actions.append(makeButton('保存','small-btn',()=>{if(renamePresetTagEverywhere(tag,input.value.trim()))input.blur();}),makeButton('删除','small-btn danger',()=>deletePresetTagEverywhere(tag)));
+    row.append(main,actions);
     host.appendChild(row);
   }
 }
