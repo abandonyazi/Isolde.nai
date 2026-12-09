@@ -1335,7 +1335,9 @@ function assemblePrompts(includeSelectedAnchors = true) {
   ]);
   const positive = positiveVisual;
 
-  const characterNegative = cleanJoin(orderedAnchors.map(anchor=>String(anchor?.negative||'').trim()));
+  const characterNegative = supportsCharacterPrompts(els.model.value)
+    ? ''
+    : cleanJoin(orderedAnchors.map(anchor=>String(anchor?.negative||'').trim()));
   const negative = cleanJoin([officialUcPresetText(els.model.value,els.ucPresetMode?.value),presetNegative,characterNegative,els.extraNegative.value]);
 
   if (!supportsCharacterPrompts(els.model.value) || !chosenAnchors.length) {
@@ -1359,7 +1361,7 @@ function assemblePrompts(includeSelectedAnchors = true) {
     positive,
     basePositive,
     negative,
-    characters: chosenAnchors.map(anchor => ({ name: anchor.name, anchor: anchor.name, prompt: '' })),
+    characters: chosenAnchors.map(anchor => ({ name: anchor.name, anchor: anchor.name, prompt: '', negative: String(anchor?.negative||'').trim() })),
   };
 }
 function updateAssembly() {
@@ -3226,7 +3228,8 @@ function resolveAutomaticCharacters(value) {
       : dedupeCharacterPromptTags(rawCurrentPrompt,discoveredAppearance);
     const prompt=cleanJoin([savedPrompt,discoveredAppearance,currentPrompt]);
     if(!prompt)return null;
-    return {name:String(character.name||anchorName||'').trim(),anchor:saved?saved.name:'',prompt};
+    const negative=String(saved?.negative||character.negative||'').trim();
+    return {name:String(character.name||anchorName||'').trim(),anchor:saved?saved.name:'',prompt,negative};
   }).filter(Boolean);
 }
 function buildNaiPayload(seed=null,promptOverride=null,sizeOverride=null) {
@@ -3239,6 +3242,9 @@ function buildNaiPayload(seed=null,promptOverride=null,sizeOverride=null) {
   const characters=Array.isArray(source.resolvedCharacters)?source.resolvedCharacters:resolveAutomaticCharacters(source.characters);
   const charCaptions=supportsCharacterPrompts(model)
     ? characters.map((character)=>({char_caption:normalizeCharacterCaption(character.prompt),centers:[{x:0.5,y:0.5}]}))
+    : [];
+  const charNegativeCaptions=supportsCharacterPrompts(model)
+    ? characters.map((character)=>({char_caption:normalizeCharacterCaption(character.negative||''),centers:[{x:0.5,y:0.5}]}))
     : [];
   const widthSource=sizeOverride&&Number.isFinite(Number(sizeOverride.width))?sizeOverride.width:els.width.value;
   const heightSource=sizeOverride&&Number.isFinite(Number(sizeOverride.height))?sizeOverride.height:els.height.value;
@@ -3257,7 +3263,7 @@ function buildNaiPayload(seed=null,promptOverride=null,sizeOverride=null) {
     image_format:'png',
     v4_prompt:{caption:{base_caption:positive,char_captions:charCaptions},use_coords:false,use_order:true},
     v4_negative_prompt:{
-      caption:{base_caption:negative,char_captions:charCaptions.map(()=>({char_caption:'',centers:[{x:0.5,y:0.5}]}))},
+      caption:{base_caption:negative,char_captions:charNegativeCaptions},
       legacy_uc:false
     },
     characterPrompts:[]
