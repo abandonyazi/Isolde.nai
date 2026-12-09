@@ -1846,3 +1846,36 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
 .preset-tag-manage-head>div{display:grid;gap:3px}.preset-tag-manage-head span{font-size:11px;color:var(--muted)}.preset-tag-manager-list{display:grid;gap:7px;margin-top:8px}
 .preset-tag-manage-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:7px;align-items:center}.preset-tag-manage-row input{min-width:0}.preset-tag-use-count{font-size:11px;color:var(--muted);white-space:nowrap}
 @media(max-width:560px){.preset-tag-manager-panel{width:100vw;max-height:100dvh;height:100dvh;border-radius:0}.preset-tag-manage-row{grid-template-columns:minmax(0,1fr) auto auto}.preset-tag-use-count{grid-column:1/-1;grid-row:2}}
+
+
+/* v76: compact preset header actions, aligned with gallery controls */
+.preset-head-actions{
+  gap:2px;
+  flex-wrap:wrap;
+  align-items:center;
+}
+.preset-head-actions .text-btn{
+  min-height:34px;
+  padding:7px 8px;
+  border-radius:9px;
+  white-space:nowrap;
+}
+.preset-head-actions .text-btn:active{
+  background:var(--accent-soft);
+}
+.preset-head-actions .preset-add-btn{
+  font-weight:700;
+  color:var(--accent-strong);
+}
+@media(max-width:430px){
+  .preset-head-actions{
+    justify-content:flex-start;
+    gap:0 4px;
+    margin-top:-2px;
+  }
+  .preset-head-actions .text-btn{
+    min-height:32px;
+    padding:6px 5px;
+    font-size:12px;
+  }
+}
