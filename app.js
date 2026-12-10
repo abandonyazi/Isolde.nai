@@ -5322,9 +5322,8 @@ async function galleryMetaFromImportedImage(blob,name,lastModified=0,backupMeta=
   const baseScenePrompt=matchedPreset
     ? subtractPromptTokens(actualPrompt,presetPositive)
     : actualPrompt;
-  const matchedCharacterRemainders=characterMatches.matched.map(item=>item.remainder).filter(Boolean);
   const unmatchedCharacterPrompts=characterMatches.unmatched.map(item=>String(item?.prompt||'').trim()).filter(Boolean);
-  const scenePrompt=cleanJoin([baseScenePrompt,...matchedCharacterRemainders,...unmatchedCharacterPrompts]);
+  const scenePrompt=cleanJoin([baseScenePrompt,...unmatchedCharacterPrompts]);
   const extraNegative=matchedPreset
     ? subtractPromptTokens(actualNegative,presetNegative)
     : actualNegative;
