@@ -2601,9 +2601,10 @@ function setPresetBatchMode(enabled){
 }
 function updateBatchDeletePresetsButton(){
   if(!els.batchDeletePresetsBtn)return;
-  if(!presetBatchMode)els.batchDeletePresetsBtn.textContent='批量删除';
+  if(!presetBatchMode)els.batchDeletePresetsBtn.textContent='批量';
   else if(!selectedPresetIds.size)els.batchDeletePresetsBtn.textContent='退出批量';
   else els.batchDeletePresetsBtn.textContent=`删除已选（${selectedPresetIds.size}）`;
+  els.batchDeletePresetsBtn.classList.toggle('danger',presetBatchMode&&selectedPresetIds.size>0);
   updateSelectAllPresetsButton();
 }
 function updateSelectAllPresetsButton(){

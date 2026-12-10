@@ -2072,8 +2072,7 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
 #presetList.preset-batch-mode .preset-cover-pin,
 #presetList.preset-batch-mode .preset-cover-trash{display:none}
 #presetList.preset-batch-mode .preset-card-actions{
-  visibility:hidden;
-  pointer-events:none;
+  display:none;
 }
 #presetList.preset-batch-mode .preset-card-tags{pointer-events:none}
 #presetList .preset-cover-card.preset-selected .preset-cover-media img{
@@ -2108,4 +2107,35 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
 }
 @media(max-width:430px){
   .preset-selection-cancel{top:7px;right:7px;min-height:32px;padding:0 11px}
+}
+
+
+/* v117: preset bulk entry beside the library title */
+.preset-heading-copy{min-width:0;width:100%}
+.preset-title-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.preset-title-row h2{min-width:0;margin-right:auto}
+.preset-title-batch-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:2px;
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+.preset-title-batch-actions .text-btn{
+  min-height:32px;
+  padding:6px 7px;
+  border-radius:8px;
+  font-size:12px;
+  line-height:1;
+}
+.preset-batch-entry{font-weight:650}
+@media(max-width:430px){
+  .preset-title-row{gap:6px}
+  .preset-title-batch-actions .text-btn{padding-inline:5px}
 }

@@ -46,7 +46,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg?v=16" />
   <link rel="apple-touch-icon" href="./icon.svg?v=16" />
-  <link rel="stylesheet" href="./app.css?v=81" />
+  <link rel="stylesheet" href="./app.css?v=82" />
   <title>Isolde NAI</title>
 </head>
 <body>
@@ -400,16 +400,20 @@
 
     <section id="view-presets" class="view">
       <div class="page-head">
-        <div>
+        <div class="preset-heading-copy">
           <p class="kicker">Library</p>
-          <h2>画师串与正负面预设</h2>
+          <div class="preset-title-row">
+            <h2>画师串与正负面预设</h2>
+            <div class="preset-title-batch-actions">
+              <button id="selectAllPresetsBtn" class="text-btn preset-select-all hidden" type="button" aria-pressed="false">全选</button>
+              <button id="batchDeletePresetsBtn" class="text-btn preset-batch-entry" type="button">批量</button>
+            </div>
+          </div>
           <p class="subtle">保存常用画师串、正负面词和基础生成参数。工作台只需要选名字。长按任意预设卡片可进入排序。</p>
         </div>
         <div class="page-head-actions preset-head-actions">
           <button id="sortPresetsBtn" class="text-btn desktop-sort-entry" type="button">排序</button>
           <button id="batchPresetTagsBtn" class="text-btn" type="button">批量 Tag</button>
-          <button id="selectAllPresetsBtn" class="text-btn danger preset-select-all hidden" type="button" aria-pressed="false">全选</button>
-          <button id="batchDeletePresetsBtn" class="text-btn danger" type="button">批量删除</button>
           <button id="inspectNaiBtn" class="text-btn" type="button">解析 NAI 图片</button>
           <button id="defaultPromptBtn" class="text-btn" type="button">默认正负面</button>
           <button id="addPresetBtn" class="text-btn preset-add-btn" type="button">新增预设</button>
@@ -1024,6 +1028,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=128"></script>
+  <script type="module" src="./app.js?v=129"></script>
 </body>
 </html>
