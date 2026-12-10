@@ -2058,3 +2058,54 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
   background:var(--accent-soft);
   border-color:rgba(131,166,194,.32);
 }
+
+
+/* v116: preset bulk selection mirrors gallery batch controls */
+.preset-select-all{
+  transition:color .16s ease,opacity .16s ease,background-color .16s ease;
+}
+.preset-select-all.is-all-selected{
+  color:var(--muted)!important;
+  opacity:.58;
+}
+#presetList.preset-batch-mode .preset-cover-card{cursor:pointer}
+#presetList.preset-batch-mode .preset-cover-pin,
+#presetList.preset-batch-mode .preset-cover-trash{display:none}
+#presetList.preset-batch-mode .preset-card-actions{
+  visibility:hidden;
+  pointer-events:none;
+}
+#presetList.preset-batch-mode .preset-card-tags{pointer-events:none}
+#presetList .preset-cover-card.preset-selected .preset-cover-media img{
+  filter:grayscale(1);
+  opacity:.42;
+}
+#presetList .preset-cover-card.preset-selected .preset-cover-placeholder,
+#presetList .preset-cover-card.preset-selected .preset-card-tags,
+#presetList .preset-cover-card.preset-selected .preset-card-actions{opacity:.5}
+#presetList .preset-cover-card.preset-selected::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:2;
+  background:rgba(54,66,78,.18);
+  pointer-events:none;
+}
+.preset-selection-cancel{
+  position:absolute;
+  z-index:4;
+  top:9px;
+  right:9px;
+  min-height:34px;
+  padding:0 13px;
+  border:1px solid rgba(255,255,255,.7);
+  border-radius:999px;
+  background:rgba(255,255,255,.92);
+  color:var(--text);
+  font-size:12px;
+  font-weight:650;
+  box-shadow:0 4px 14px rgba(36,52,68,.14);
+}
+@media(max-width:430px){
+  .preset-selection-cancel{top:7px;right:7px;min-height:32px;padding:0 11px}
+}

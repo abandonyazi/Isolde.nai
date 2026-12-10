@@ -35,7 +35,7 @@ const els = {
   insertAnchorPromptsBtn: $('insertAnchorPromptsBtn'), insertAnchorMenu: $('insertAnchorMenu'),
   generateBtn: $('generateBtn'), generateLabel: $('generateLabel'), generateSpinner: $('generateSpinner'),
   emptyResult: $('emptyResult'), resultWrap: $('resultWrap'), resultImage: $('resultImage'), deleteResultBtn: $('deleteResultBtn'), saveLink: $('saveLink'), saveWatermarkedBtn: $('saveWatermarkedBtn'), regenBtn: $('regenBtn'), newSeedBtn: $('newSeedBtn'),
-  presetList: $('presetList'), presetTagBar: $('presetTagBar'), batchPresetTagsBtn: $('batchPresetTagsBtn'), presetTagManagerDialog: $('presetTagManagerDialog'), presetTagBatchInput: $('presetTagBatchInput'), addPresetTagsBatchBtn: $('addPresetTagsBatchBtn'), removePresetTagsBatchBtn: $('removePresetTagsBatchBtn'), presetTagSelectedCount: $('presetTagSelectedCount'), selectAllPresetTagsBtn: $('selectAllPresetTagsBtn'), clearPresetTagSelectionBtn: $('clearPresetTagSelectionBtn'), presetTagPresetList: $('presetTagPresetList'), presetTagManagerList: $('presetTagManagerList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetTags: $('presetTags'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
+  presetList: $('presetList'), presetTagBar: $('presetTagBar'), batchPresetTagsBtn: $('batchPresetTagsBtn'), selectAllPresetsBtn: $('selectAllPresetsBtn'), batchDeletePresetsBtn: $('batchDeletePresetsBtn'), presetTagManagerDialog: $('presetTagManagerDialog'), presetTagBatchInput: $('presetTagBatchInput'), addPresetTagsBatchBtn: $('addPresetTagsBatchBtn'), removePresetTagsBatchBtn: $('removePresetTagsBatchBtn'), presetTagSelectedCount: $('presetTagSelectedCount'), selectAllPresetTagsBtn: $('selectAllPresetTagsBtn'), clearPresetTagSelectionBtn: $('clearPresetTagSelectionBtn'), presetTagPresetList: $('presetTagPresetList'), presetTagManagerList: $('presetTagManagerList'), addPresetBtn: $('addPresetBtn'), sortPresetsBtn: $('sortPresetsBtn'), defaultPromptBtn: $('defaultPromptBtn'), inspectNaiBtn: $('inspectNaiBtn'), savePresetBtn: $('savePresetBtn'), presetDialog: $('presetDialog'), presetForm: $('presetForm'), presetDialogTitle: $('presetDialogTitle'), presetId: $('presetId'), presetName: $('presetName'), presetTags: $('presetTags'), presetArtist: $('presetArtist'), presetPositive: $('presetPositive'), presetNegative: $('presetNegative'), presetModel: $('presetModel'), presetSampler: $('presetSampler'), presetSteps: $('presetSteps'), presetCfg: $('presetCfg'), presetGuidanceRescale: $('presetGuidanceRescale'), presetCoverPreview: $('presetCoverPreview'), presetCoverPreviewImage: $('presetCoverPreviewImage'), presetCoverPlaceholder: $('presetCoverPlaceholder'), presetCoverFile: $('presetCoverFile'), choosePresetCoverBtn: $('choosePresetCoverBtn'), uploadPresetCoverBtn: $('uploadPresetCoverBtn'), removePresetCoverBtn: $('removePresetCoverBtn'), presetCoverPickerDialog: $('presetCoverPickerDialog'), presetCoverPickerGrid: $('presetCoverPickerGrid'),
   defaultPromptDialog: $('defaultPromptDialog'), defaultPromptPositive: $('defaultPromptPositive'), defaultPromptNegative: $('defaultPromptNegative'), saveDefaultPromptBtn: $('saveDefaultPromptBtn'),
   naiInspectDialog: $('naiInspectDialog'), naiInspectFile: $('naiInspectFile'), chooseNaiInspectBtn: $('chooseNaiInspectBtn'), replaceNaiInspectBtn: $('replaceNaiInspectBtn'), naiInspectEmpty: $('naiInspectEmpty'), naiInspectResult: $('naiInspectResult'), naiInspectPreview: $('naiInspectPreview'), naiInspectFileName: $('naiInspectFileName'), naiInspectSource: $('naiInspectSource'), naiInspectPresetName: $('naiInspectPresetName'), naiInspectArtist: $('naiInspectArtist'), naiInspectPositive: $('naiInspectPositive'), naiInspectNegative: $('naiInspectNegative'), naiInspectParams: $('naiInspectParams'), naiInspectUseAsCover: $('naiInspectUseAsCover'), addInspectedPresetBtn: $('addInspectedPresetBtn'),
   anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorNegative: $('anchorNegative'), anchorOutfitList: $('anchorOutfitList'),
@@ -73,6 +73,9 @@ let galleryPage = 1;
 let galleryPresetFilter = '';
 let presetTagFilters = new Set();
 let selectedPresetTagIds = new Set();
+let presetBatchMode = false;
+let selectedPresetIds = new Set();
+let presetVisibleIds = [];
 let galleryFilteredIds = [];
 let galleryBrowseMode = localStorage.getItem(GALLERY_BROWSE_MODE_KEY) === 'continuous' ? 'continuous' : 'paged';
 let galleryViewerItems = [];
@@ -2588,6 +2591,53 @@ async function openPresetCoverPicker(){
     pending.slice(0,12).forEach(item=>loadPresetCoverPickerImage(item.img,item.button,item.blob));
   }
 }
+function setPresetBatchMode(enabled){
+  presetBatchMode=Boolean(enabled);
+  if(presetBatchMode&&sortMode==='presets')sortMode='';
+  if(!presetBatchMode)selectedPresetIds.clear();
+  els.selectAllPresetsBtn?.classList.toggle('hidden',!presetBatchMode);
+  els.presetList?.classList.toggle('preset-batch-mode',presetBatchMode);
+  updateBatchDeletePresetsButton();
+}
+function updateBatchDeletePresetsButton(){
+  if(!els.batchDeletePresetsBtn)return;
+  if(!presetBatchMode)els.batchDeletePresetsBtn.textContent='批量删除';
+  else if(!selectedPresetIds.size)els.batchDeletePresetsBtn.textContent='退出批量';
+  else els.batchDeletePresetsBtn.textContent=`删除已选（${selectedPresetIds.size}）`;
+  updateSelectAllPresetsButton();
+}
+function updateSelectAllPresetsButton(){
+  if(!els.selectAllPresetsBtn)return;
+  const allSelected=presetBatchMode
+    && presetVisibleIds.length>0
+    && presetVisibleIds.every(id=>selectedPresetIds.has(id));
+  els.selectAllPresetsBtn.textContent=allSelected?'取消全选':'全选';
+  els.selectAllPresetsBtn.classList.toggle('is-all-selected',allSelected);
+  els.selectAllPresetsBtn.setAttribute('aria-pressed',allSelected?'true':'false');
+}
+function setPresetSelected(card,id,selected){
+  if(selected)selectedPresetIds.add(id);
+  else selectedPresetIds.delete(id);
+  card.classList.toggle('preset-selected',selected);
+  card.querySelector('.preset-selection-cancel')?.classList.toggle('hidden',!selected);
+  updateBatchDeletePresetsButton();
+}
+async function deleteSelectedPresets(){
+  const ids=[...selectedPresetIds];
+  if(!ids.length)return;
+  if(ids.length>=presets.length){showToast('至少保留一个预设');return;}
+  const deleting=new Set(ids);
+  presets=presets.filter(item=>!deleting.has(item.id));
+  saveJson(PRESETS_KEY,presets);
+  await Promise.all(ids.map(id=>removeLocalAsset(presetCoverAssetKey(id)).catch(()=>{})));
+  selectedPresetTagIds=new Set([...selectedPresetTagIds].filter(id=>!deleting.has(id)));
+  if(settings.presetId&&deleting.has(settings.presetId))settings.presetId=presets[0]?.id||'';
+  setPresetBatchMode(false);
+  renderPresetSelect();
+  await renderPresetLibrary();
+  updateAssembly();
+  showToast(`已删除 ${ids.length} 个预设`);
+}
 function pinPresetToTop(id){
   const index=presets.findIndex(item=>item.id===id);
   if(index<0)return;
@@ -2615,10 +2665,22 @@ async function renderPresetLibrary() {
         return activeTagFilters.every(tag=>tags.includes(tag));
       })
     : presets;
+  presetVisibleIds=visiblePresets.map(preset=>preset.id);
+  selectedPresetIds=new Set([...selectedPresetIds].filter(id=>presetVisibleIds.includes(id)));
+  if(presetBatchMode&&!presetVisibleIds.length)setPresetBatchMode(false);
+  els.presetList.classList.toggle('preset-batch-mode',presetBatchMode);
+  updateBatchDeletePresetsButton();
 
   for (const p of visiblePresets) {
     const card=document.createElement('article');
     card.className='library-card preset-cover-card';
+    const selected=selectedPresetIds.has(p.id);
+    card.classList.toggle('preset-selected',selected);
+    card.addEventListener('click',event=>{
+      if(!presetBatchMode)return;
+      if(event.target.closest('.preset-selection-cancel'))return;
+      setPresetSelected(card,p.id,!selectedPresetIds.has(p.id));
+    });
 
     const media=document.createElement('div');
     media.className='preset-cover-media';
@@ -2667,6 +2729,13 @@ async function renderPresetLibrary() {
 
     card.appendChild(media);
 
+    const cancel=document.createElement('button');
+    cancel.type='button';
+    cancel.className='preset-selection-cancel'+(selected?'':' hidden');
+    cancel.textContent='取消';
+    cancel.addEventListener('click',event=>{event.stopPropagation();setPresetSelected(card,p.id,false);});
+    card.appendChild(cancel);
+
     const tags=normalizePresetTags(p.tags);
     if(tags.length){
       const tagBox=document.createElement('div');
@@ -2694,7 +2763,7 @@ async function renderPresetLibrary() {
     actions.appendChild(makeButton('设为当前','small-btn',()=>selectPromptPreset(p.id,{goWorkbench:true})));
 
     card.append(actions);
-    bindLongPressSort(card,'presets');
+    if(!presetBatchMode)bindLongPressSort(card,'presets');
     els.presetList.appendChild(card);
   }
 
@@ -5984,6 +6053,37 @@ els.removePresetCoverBtn?.addEventListener('click',()=>{
 });
 els.sortPresetsBtn?.addEventListener('click',()=>enterSortMode('presets'));
 els.batchPresetTagsBtn?.addEventListener('click',openPresetTagManager);
+els.selectAllPresetsBtn?.addEventListener('click',async()=>{
+  if(!presetBatchMode)return;
+  const allSelected=presetVisibleIds.length>0&&presetVisibleIds.every(id=>selectedPresetIds.has(id));
+  if(allSelected)presetVisibleIds.forEach(id=>selectedPresetIds.delete(id));
+  else presetVisibleIds.forEach(id=>selectedPresetIds.add(id));
+  await renderPresetLibrary();
+});
+els.batchDeletePresetsBtn?.addEventListener('click',()=>{
+  if(!presetBatchMode){
+    selectedPresetIds.clear();
+    setPresetBatchMode(true);
+    void renderPresetLibrary();
+    return;
+  }
+  if(!selectedPresetIds.size){
+    setPresetBatchMode(false);
+    void renderPresetLibrary();
+    return;
+  }
+  if(selectedPresetIds.size>=presets.length){
+    showToast('至少保留一个预设');
+    return;
+  }
+  const count=selectedPresetIds.size;
+  requestDeleteConfirmation({
+    title:`删除已选的 ${count} 个预设？`,
+    message:'这些预设会从当前设备删除，预设封面也会一起移除；图库里的图片不会受影响。',
+    confirmText:`删除 ${count} 个`,
+    action:deleteSelectedPresets
+  });
+});
 els.addPresetTagsBatchBtn?.addEventListener('click',()=>applyBatchPresetTags('add'));
 els.removePresetTagsBatchBtn?.addEventListener('click',()=>applyBatchPresetTags('remove'));
 els.selectAllPresetTagsBtn?.addEventListener('click',()=>{selectedPresetTagIds=new Set(presets.map(p=>p.id));renderPresetTagBatchList();});

@@ -46,7 +46,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg?v=16" />
   <link rel="apple-touch-icon" href="./icon.svg?v=16" />
-  <link rel="stylesheet" href="./app.css?v=80" />
+  <link rel="stylesheet" href="./app.css?v=81" />
   <title>Isolde NAI</title>
 </head>
 <body>
@@ -408,6 +408,8 @@
         <div class="page-head-actions preset-head-actions">
           <button id="sortPresetsBtn" class="text-btn desktop-sort-entry" type="button">排序</button>
           <button id="batchPresetTagsBtn" class="text-btn" type="button">批量 Tag</button>
+          <button id="selectAllPresetsBtn" class="text-btn danger preset-select-all hidden" type="button" aria-pressed="false">全选</button>
+          <button id="batchDeletePresetsBtn" class="text-btn danger" type="button">批量删除</button>
           <button id="inspectNaiBtn" class="text-btn" type="button">解析 NAI 图片</button>
           <button id="defaultPromptBtn" class="text-btn" type="button">默认正负面</button>
           <button id="addPresetBtn" class="text-btn preset-add-btn" type="button">新增预设</button>
@@ -1022,6 +1024,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=127"></script>
+  <script type="module" src="./app.js?v=128"></script>
 </body>
 </html>
