@@ -41,7 +41,7 @@ const els = {
   anchorList: $('anchorList'), addAnchorBtn: $('addAnchorBtn'), sortAnchorsBtn: $('sortAnchorsBtn'), addOutfitBtn: $('addOutfitBtn'), saveAnchorBtn: $('saveAnchorBtn'), anchorDialog: $('anchorDialog'), anchorForm: $('anchorForm'), anchorDialogTitle: $('anchorDialogTitle'), anchorId: $('anchorId'), anchorName: $('anchorName'), anchorPrompt: $('anchorPrompt'), anchorNegative: $('anchorNegative'), anchorOutfitList: $('anchorOutfitList'),
   outfitDialog: $('outfitDialog'), outfitForm: $('outfitForm'), outfitName: $('outfitName'), outfitPrompt: $('outfitPrompt'), outfitCharacterList: $('outfitCharacterList'), saveOutfitBtn: $('saveOutfitBtn'),
   workbenchOutfitPicker: $('workbenchOutfitPicker'),
-  galleryGrid: $('galleryGrid'), galleryCount: $('galleryCount'), galleryPresetFilter: $('galleryPresetFilter'), galleryPagination: $('galleryPagination'), galleryPagedModeBtn: $('galleryPagedModeBtn'), galleryContinuousModeBtn: $('galleryContinuousModeBtn'), clearGalleryBtn: $('clearGalleryBtn'), selectAllGalleryBtn: $('selectAllGalleryBtn'), batchDeleteGalleryBtn: $('batchDeleteGalleryBtn'),
+  galleryGrid: $('galleryGrid'), galleryCount: $('galleryCount'), galleryPresetFilter: $('galleryPresetFilter'), galleryPagination: $('galleryPagination'), galleryPagedModeBtn: $('galleryPagedModeBtn'), galleryContinuousModeBtn: $('galleryContinuousModeBtn'), importGalleryBtn: $('importGalleryBtn'), importGalleryFile: $('importGalleryFile'), clearGalleryBtn: $('clearGalleryBtn'), selectAllGalleryBtn: $('selectAllGalleryBtn'), batchDeleteGalleryBtn: $('batchDeleteGalleryBtn'),
   galleryViewer: $('galleryViewer'), galleryViewerImage: $('galleryViewerImage'), galleryViewerDelete: $('galleryViewerDelete'), galleryViewerClose: $('galleryViewerClose'), galleryViewerPrev: $('galleryViewerPrev'), galleryViewerNext: $('galleryViewerNext'), galleryViewerCounter: $('galleryViewerCounter'), galleryViewerMeta: $('galleryViewerMeta'),
   galleryExportProgressWrap: $('galleryExportProgressWrap'), galleryExportProgressBar: $('galleryExportProgressBar'), galleryExportProgressText: $('galleryExportProgressText'), galleryExportProgressPercent: $('galleryExportProgressPercent'), downloadGalleryZipBtn: $('downloadGalleryZipBtn'),
   apiPresetSelect: $('apiPresetSelect'), renameApiPresetBtn: $('renameApiPresetBtn'), deleteApiPresetBtn: $('deleteApiPresetBtn'),
@@ -5029,6 +5029,211 @@ async function addGallery(blob,meta){
   db.close();
   return id;
 }
+function galleryImportMime(name,type=''){
+  const lower=String(name||'').toLowerCase();
+  const explicit=String(type||'').toLowerCase();
+  if(explicit==='image/png'||lower.endsWith('.png'))return'image/png';
+  if(explicit==='image/jpeg'||lower.endsWith('.jpg')||lower.endsWith('.jpeg'))return'image/jpeg';
+  if(explicit==='image/webp'||lower.endsWith('.webp'))return'image/webp';
+  return'';
+}
+function safeGalleryExportName(value){
+  return String(value||'').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_').slice(0,60);
+}
+function galleryExportFilenameInfo(name){
+  const leaf=String(name||'').split('/').pop()||'';
+  const match=leaf.match(/^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})_(.+)_seed-([^_]+?)(?:_\d+)?\.(?:png|jpe?g|webp)$/i);
+  if(!match)return{presetId:'',presetName:'',seed:'',createdAt:0};
+  const presetKey=match[7];
+  const preset=presets.find(item=>safeGalleryExportName(item?.name||'nai')===presetKey)||null;
+  const createdAt=new Date(Number(match[1]),Number(match[2])-1,Number(match[3]),Number(match[4]),Number(match[5]),Number(match[6])).getTime();
+  return{
+    presetId:preset?.id||'',
+    presetName:preset?.name||presetKey.replace(/_/g,' '),
+    seed:match[8]==='noseed'?'':match[8],
+    createdAt:Number.isFinite(createdAt)?createdAt:0
+  };
+}
+async function galleryImageDimensions(blob){
+  const url=URL.createObjectURL(blob);
+  try{
+    const image=await loadCanvasImage(url);
+    return{width:image.naturalWidth||0,height:image.naturalHeight||0};
+  }finally{
+    URL.revokeObjectURL(url);
+  }
+}
+function galleryBackupMeta(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+  const meta={...raw};
+  delete meta.id;delete meta.blob;
+  if(meta.presetId&&!presets.some(item=>item.id===meta.presetId)){
+    const matched=presets.find(item=>String(item.name||'')===String(meta.presetName||''));
+    meta.presetId=matched?.id||'';
+  }
+  meta.importedFrom='gallery-backup';
+  return meta;
+}
+function importedScenePrompt(fullPrompt,presetId){
+  const full=String(fullPrompt||'').trim();
+  if(!full)return'';
+  const preset=presets.find(item=>item.id===presetId);
+  if(!preset)return'';
+  const fixed=cleanJoin([preset.artist||'',preset.positive||'']).trim();
+  if(!fixed)return full;
+  const index=full.indexOf(fixed);
+  if(index<0)return'';
+  return cleanJoin([full.slice(0,index),full.slice(index+fixed.length)]);
+}
+async function galleryMetaFromImportedImage(blob,name,lastModified=0,backupMeta=null){
+  const restored=galleryBackupMeta(backupMeta);
+  if(restored){
+    if(!restored.createdAt)restored.createdAt=Number(lastModified)||Date.now();
+    restored.importFileName=name;
+    return restored;
+  }
+  const fileInfo=galleryExportFilenameInfo(name);
+  let dimensions={width:0,height:0};
+  try{dimensions=await galleryImageDimensions(blob);}catch{throw new Error('图片无法读取');}
+  let inspected=null;
+  if(galleryImportMime(name,blob.type)==='image/png'){
+    try{inspected=await inspectNaiImage(blob);}catch{}
+  }
+  const params=inspected?.params||{};
+  const actualPrompt=inspected?cleanJoin([inspected.artist,inspected.positive]):'';
+  const presetId=fileInfo.presetId||'';
+  return{
+    seed:String(params.seed??fileInfo.seed??''),
+    scenePrompt:importedScenePrompt(actualPrompt,presetId),
+    extraNegative:'',
+    originalAssembledPrompt:actualPrompt,
+    assembledPrompt:actualPrompt,
+    actualPrompt,
+    actualNegative:inspected?.negative||'',
+    assembledNegative:inspected?.negative||'',
+    actualCharacters:[],
+    sceneCharacters:[],
+    presetId,
+    presetName:fileInfo.presetName||'',
+    anchorIds:[],
+    qualityTags:'',
+    qualityPosition:'off',
+    ucPresetMode:'off',
+    transparentBg:false,
+    datasetMode:'anime',
+    complexityMode:'off',
+    model:String(params.model||''),
+    sampler:String(params.sampler||''),
+    width:Number(params.width)||dimensions.width||0,
+    height:Number(params.height)||dimensions.height||0,
+    steps:Number(params.steps)||0,
+    cfg:params.cfg==null?null:Number(params.cfg),
+    cfgRescale:params.cfgRescale==null?null:Number(params.cfgRescale),
+    referenceEnabled:false,
+    vibeEnabled:false,
+    createdAt:fileInfo.createdAt||Number(lastModified)||Date.now(),
+    importedFrom:inspected?'nai-png':'image-import',
+    importFileName:name
+  };
+}
+async function addGalleryRecords(records){
+  if(!records.length)return 0;
+  const db=await openDb();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('history','readwrite');
+      const store=tx.objectStore('history');
+      for(const record of records)store.add({blob:record.blob,...record.meta});
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error||new Error('图库导入失败'));
+    });
+  }finally{
+    db.close();
+  }
+  return records.length;
+}
+async function galleryRecordsFromZip(file){
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const {unzipSync}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm');
+  const entries=unzipSync(bytes);
+  let manifest=null;
+  for(const [name,data] of Object.entries(entries)){
+    const leaf=String(name).split('/').pop()?.toLowerCase()||'';
+    if(leaf==='isolde-gallery-manifest.json'){
+      try{
+        const parsed=JSON.parse(new TextDecoder().decode(data));
+        if(parsed?.kind==='isolde-nai-gallery-backup'&&Array.isArray(parsed.items))manifest=parsed;
+      }catch{}
+    }
+  }
+  const manifestMap=new Map((manifest?.items||[]).map(item=>[String(item?.fileName||''),item?.meta]));
+  const records=[];
+  let skipped=0;
+  for(const [name,data] of Object.entries(entries)){
+    const mime=galleryImportMime(name);
+    if(!mime)continue;
+    try{
+      const blob=new Blob([data],{type:mime});
+      const leaf=String(name).split('/').pop()||'';
+      const backupMeta=manifestMap.get(name)||manifestMap.get(leaf)||null;
+      const meta=await galleryMetaFromImportedImage(blob,name,file.lastModified||0,backupMeta);
+      records.push({blob,meta});
+    }catch(error){
+      console.warn('[Isolde.nai] 跳过无法导入的 ZIP 图片',name,error);
+      skipped++;
+    }
+  }
+  return{records,skipped,hadManifest:Boolean(manifest)};
+}
+async function importGalleryFiles(fileList){
+  const files=[...(fileList||[])];
+  if(!files.length)return;
+  const button=els.importGalleryBtn;
+  const original=button?.textContent||'导入图片';
+  if(button){button.disabled=true;button.textContent='导入中…';}
+  let imported=0,skipped=0,zipCount=0,restoredBackup=false;
+  try{
+    const records=[];
+    for(const file of files){
+      const isZip=/\.zip$/i.test(file.name||'')||/^(?:application\/zip|application\/x-zip-compressed)$/i.test(file.type||'');
+      if(isZip){
+        zipCount++;
+        const result=await galleryRecordsFromZip(file);
+        records.push(...result.records);
+        skipped+=result.skipped;
+        restoredBackup=restoredBackup||result.hadManifest;
+        continue;
+      }
+      const mime=galleryImportMime(file.name,file.type);
+      if(!mime){skipped++;continue;}
+      try{
+        const blob=file.type===mime?file:new Blob([await file.arrayBuffer()],{type:mime});
+        const meta=await galleryMetaFromImportedImage(blob,file.name,file.lastModified||0,null);
+        records.push({blob,meta});
+      }catch(error){
+        console.warn('[Isolde.nai] 跳过无法导入的图片',file.name,error);
+        skipped++;
+      }
+    }
+    if(!records.length)throw new Error(zipCount?'压缩包里没有找到可导入的 PNG / JPG / WebP':'没有找到可导入的图片');
+    imported=await addGalleryRecords(records);
+    galleryPage=1;
+    galleryPresetFilter='';
+    setGalleryBatchMode(false);
+    await renderGallery();
+    const parts=['已导入 '+imported+' 张'];
+    if(restoredBackup)parts.push('图库记录已恢复');
+    if(skipped)parts.push('跳过 '+skipped+' 个');
+    showToast(parts.join(' · '));
+  }catch(error){
+    console.error(error);
+    showToast((error?.message||'图库导入失败').slice(0,180));
+  }finally{
+    if(button){button.disabled=false;button.textContent=original;}
+    if(els.importGalleryFile)els.importGalleryFile.value='';
+  }
+}
 async function deleteGalleryRecord(id){
   if(id===null||id===undefined||String(id).trim()==='')return false;
   const db=await openDb();
@@ -5760,6 +5965,7 @@ async function exportGalleryZip(){
     };
 
     const centralEntries=[];
+    const manifestItems=[];
     let zipOffset=0;
     const used=new Map();
     const safe=(value)=>String(value||'').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_').slice(0,60);
@@ -5777,6 +5983,8 @@ async function exportGalleryZip(){
       const duplicateCount=used.get(base)||0;
       used.set(base,duplicateCount+1);
       const name=`${base}${duplicateCount?`_${duplicateCount+1}`:''}.png`;
+      const {blob:_blob,id:_id,...meta}=item;
+      manifestItems.push({fileName:name,meta});
 
       const pngBlob=item.blob?.type==='image/png' ? item.blob : await encodePng(item.blob);
       const zipEntry=await streamStoredZipEntry({
@@ -5795,6 +6003,21 @@ async function exportGalleryZip(){
       if(i%3===0) await new Promise(r=>setTimeout(r,0));
     }
     setGalleryExportProgress(99,'正在整理 ZIP…');
+    const manifestBlob=new Blob([JSON.stringify({
+      kind:'isolde-nai-gallery-backup',
+      version:1,
+      exportedAt:Date.now(),
+      items:manifestItems
+    })],{type:'application/json'});
+    const manifestEntry=await streamStoredZipEntry({
+      name:'isolde-gallery-manifest.json',
+      blob:manifestBlob,
+      createdAt:Date.now(),
+      onChunk:storeZipChunk,
+      offset:zipOffset
+    });
+    centralEntries.push(manifestEntry);
+    zipOffset+=manifestEntry.written;
 
     const centralOffset=zipOffset;
     let centralSize=0;
@@ -6161,6 +6384,8 @@ els.galleryPresetFilter?.addEventListener('change',async()=>{
 });
 els.galleryPagedModeBtn?.addEventListener('click',()=>setGalleryBrowseMode('paged'));
 els.galleryContinuousModeBtn?.addEventListener('click',()=>setGalleryBrowseMode('continuous'));
+els.importGalleryBtn?.addEventListener('click',()=>els.importGalleryFile?.click());
+els.importGalleryFile?.addEventListener('change',()=>importGalleryFiles(els.importGalleryFile.files));
 els.selectAllGalleryBtn?.addEventListener('click',async()=>{
   if(!galleryBatchMode)return;
   try{

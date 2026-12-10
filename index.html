@@ -447,6 +447,8 @@
           <p id="galleryCount" class="subtle">0 张</p>
         </div>
         <div class="page-head-actions gallery-head-actions">
+          <input id="importGalleryFile" class="watermark-file-input" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,.zip,application/zip,application/x-zip-compressed" multiple />
+          <button id="importGalleryBtn" class="text-btn" type="button">导入图片</button>
           <button id="selectAllGalleryBtn" class="text-btn danger gallery-select-all hidden" type="button" aria-pressed="false">全选</button>
           <button id="batchDeleteGalleryBtn" class="text-btn danger" type="button">批量删除</button>
           <button id="clearGalleryBtn" class="text-btn danger" type="button">清空图库</button>
@@ -1028,6 +1030,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=129"></script>
+  <script type="module" src="./app.js?v=130"></script>
 </body>
 </html>
