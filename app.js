@@ -3155,6 +3155,41 @@ function splitArtistPrompt(text){
   for(const token of splitPromptTokens(text)){const isArtist=/\bartist\s*:/i.test(token);const isYear=/^(?:\s*[\d.]+\s*::\s*)?year\s+(?:19|20)\d{2}(?:\s*::\s*)?\s*$/i.test(token);(isArtist||isYear?artist:positive).push(token);}
   return {artist:artist.join(', '),positive:positive.join(', ')};
 }
+
+function naiCharacterCaptions(raw){
+  const positive=raw?.v4_prompt?.caption?.char_captions
+    || raw?.v4_prompt?.char_captions
+    || [];
+  const negative=raw?.v4_negative_prompt?.caption?.char_captions
+    || raw?.v4_negative_prompt?.char_captions
+    || [];
+  const out=[];
+  if(Array.isArray(positive)&&positive.length){
+    positive.forEach((entry,index)=>{
+      const prompt=String(entry?.char_caption??entry?.caption??entry?.prompt??'').trim();
+      if(!prompt)return;
+      const neg=negative[index];
+      out.push({
+        prompt,
+        negative:String(neg?.char_caption??neg?.caption??neg?.prompt??'').trim(),
+        centers:Array.isArray(entry?.centers)?entry.centers:[]
+      });
+    });
+    return out;
+  }
+  const legacy=Array.isArray(raw?.characterPrompts)?raw.characterPrompts:[];
+  legacy.forEach(entry=>{
+    const prompt=String(entry?.prompt??entry?.caption??entry?.char_caption??'').trim();
+    if(!prompt)return;
+    out.push({
+      prompt,
+      negative:String(entry?.uc??entry?.negative??entry?.negative_prompt??'').trim(),
+      centers:Array.isArray(entry?.centers)?entry.centers:[]
+    });
+  });
+  return out;
+}
+
 function boolLabel(value){return value===true?'开':value===false?'关':'';}
 function normalizedInspectParams(raw,width,height){
   const vibeCount=Array.isArray(raw.reference_image_multiple)?raw.reference_image_multiple.length:0;
@@ -3173,7 +3208,7 @@ async function inspectNaiImage(file){
   if(!raw&&data.stealth?.text)raw=nestedNaiMetadata(data.stealth.text,sourceEntry);
   if(!raw)throw new Error('没有检测到可解析的 NovelAI metadata');
   const prompt=naiPromptText(raw,description);if(!prompt&&!raw.steps&&!raw.sampler)throw new Error('这张 PNG 没有完整的 NovelAI 生成参数');
-  const split=splitArtistPrompt(prompt);return {file,artist:split.artist,positive:split.positive,negative:naiNegativeText(raw),params:normalizedInspectParams(raw,data.width,data.height)};
+  const split=splitArtistPrompt(prompt);return {file,artist:split.artist,positive:split.positive,negative:naiNegativeText(raw),characters:naiCharacterCaptions(raw),params:normalizedInspectParams(raw,data.width,data.height)};
 }
 function resetNaiInspector(){
   currentNaiInspect=null;if(naiInspectPreviewUrl){URL.revokeObjectURL(naiInspectPreviewUrl);naiInspectPreviewUrl=null;}els.naiInspectFile.value='';els.naiInspectPreview.removeAttribute('src');if(els.naiInspectUseAsCover)els.naiInspectUseAsCover.checked=false;els.naiInspectEmpty.classList.remove('hidden');els.naiInspectResult.classList.add('hidden');els.naiInspectParams.innerHTML='';
@@ -5090,6 +5125,7 @@ function galleryBackupMeta(raw){
       meta.presetId='';
     }
   }
+  meta.anchorIds=restoreBackupAnchorIds(meta);
   meta.importedFrom='gallery-backup';
   return meta;
 }
@@ -5129,6 +5165,90 @@ function promptContainsTokens(full,needle){
   }
   return true;
 }
+
+function characterMatchKeys(value){
+  const ignored=/^(?:\d+\s*)?(?:girls?|boys?|women?|men|woman|man|others?|people|persons?|girl|boy|other|person|solo)$/i;
+  const seen=new Set();
+  const out=[];
+  for(const token of splitPromptTokens(value)){
+    const key=normalizedCharacterTagForDedupe(token);
+    if(!key||ignored.test(key)||seen.has(key))continue;
+    seen.add(key);
+    out.push(key);
+  }
+  return out;
+}
+function subtractCharacterPromptTags(full,remove){
+  const wanted=new Map();
+  for(const token of splitPromptTokens(remove)){
+    const key=normalizedCharacterTagForDedupe(token);
+    if(!key)continue;
+    wanted.set(key,(wanted.get(key)||0)+1);
+  }
+  const kept=[];
+  for(const token of splitPromptTokens(full)){
+    const key=normalizedCharacterTagForDedupe(token);
+    const count=key?(wanted.get(key)||0):0;
+    if(count>0){wanted.set(key,count-1);continue;}
+    kept.push(token.trim());
+  }
+  return kept.filter(Boolean).join(', ');
+}
+function importedCharacterAnchor(candidate,usedIds=new Set()){
+  if(!candidate||typeof candidate!=='object')return null;
+  const byName=findSavedAnchor(candidate.anchor,candidate.name);
+  if(byName&&!usedIds.has(byName.id))return byName;
+  const sourceKeys=new Set(characterMatchKeys(candidate.prompt||candidate.appearance||''));
+  if(!sourceKeys.size)return null;
+  let best=null,bestScore=0;
+  for(const anchor of anchors){
+    if(usedIds.has(anchor.id))continue;
+    const anchorKeys=characterMatchKeys(anchor.prompt||'');
+    if(!anchorKeys.length)continue;
+    let overlap=0;
+    for(const key of anchorKeys)if(sourceKeys.has(key))overlap++;
+    const ratio=overlap/anchorKeys.length;
+    const precision=overlap/sourceKeys.size;
+    const minimum=anchorKeys.length<=5?Math.min(3,anchorKeys.length):4;
+    if(overlap<minimum||ratio<0.45)continue;
+    const score=ratio*10+precision*3+overlap*.25;
+    if(score>bestScore){best=anchor;bestScore=score;}
+  }
+  return best;
+}
+function matchImportedCharacters(candidates){
+  const source=Array.isArray(candidates)?candidates:[];
+  const used=new Set();
+  const matched=[];
+  const unmatched=[];
+  for(const candidate of source){
+    const anchor=importedCharacterAnchor(candidate,used);
+    if(!anchor){unmatched.push(candidate);continue;}
+    used.add(anchor.id);
+    matched.push({
+      anchor,
+      candidate,
+      remainder:subtractCharacterPromptTags(candidate.prompt||candidate.appearance||'',anchor.prompt||'')
+    });
+  }
+  return{matched,unmatched};
+}
+function restoreBackupAnchorIds(meta){
+  const valid=new Set((Array.isArray(meta?.anchorIds)?meta.anchorIds:[]).filter(id=>anchors.some(anchor=>anchor.id===id)));
+  const candidates=[
+    ...(Array.isArray(meta?.actualCharacters)?meta.actualCharacters:[]),
+    ...(Array.isArray(meta?.sceneCharacters)?meta.sceneCharacters:[])
+  ];
+  const used=new Set(valid);
+  for(const candidate of candidates){
+    const anchor=importedCharacterAnchor(candidate,used);
+    if(!anchor)continue;
+    valid.add(anchor.id);
+    used.add(anchor.id);
+  }
+  return[...valid];
+}
+
 function neutralGalleryPreset(){
   return presets.find(item=>
     !String(item?.artist||'').trim() &&
@@ -5192,14 +5312,19 @@ async function galleryMetaFromImportedImage(blob,name,lastModified=0,backupMeta=
   const params=inspected?.params||{};
   const actualPrompt=inspected?cleanJoin([inspected.artist,inspected.positive]):'';
   const actualNegative=String(inspected?.negative||'');
+  const importedCharacters=Array.isArray(inspected?.characters)?inspected.characters:[];
+  const characterMatches=matchImportedCharacters(importedCharacters);
   const matchedPreset=matchImportedGalleryPreset(inspected,fileInfo);
   const neutral=!matchedPreset?neutralGalleryPreset():null;
   const preset=matchedPreset||neutral;
   const presetPositive=matchedPreset?cleanJoin([matchedPreset.artist||'',String(matchedPreset.positive||'').trim()||defaultPrompts.positive]):'';
   const presetNegative=matchedPreset?(String(matchedPreset.negative||'').trim()||defaultPrompts.negative):'';
-  const scenePrompt=matchedPreset
+  const baseScenePrompt=matchedPreset
     ? subtractPromptTokens(actualPrompt,presetPositive)
     : actualPrompt;
+  const matchedCharacterRemainders=characterMatches.matched.map(item=>item.remainder).filter(Boolean);
+  const unmatchedCharacterPrompts=characterMatches.unmatched.map(item=>String(item?.prompt||'').trim()).filter(Boolean);
+  const scenePrompt=cleanJoin([baseScenePrompt,...matchedCharacterRemainders,...unmatchedCharacterPrompts]);
   const extraNegative=matchedPreset
     ? subtractPromptTokens(actualNegative,presetNegative)
     : actualNegative;
@@ -5212,11 +5337,24 @@ async function galleryMetaFromImportedImage(blob,name,lastModified=0,backupMeta=
     actualPrompt,
     actualNegative,
     assembledNegative:actualNegative,
-    actualCharacters:[],
-    sceneCharacters:[],
+    actualCharacters:importedCharacters.map((character,index)=>{
+      const match=characterMatches.matched.find(item=>item.candidate===character);
+      return{
+        name:match?.anchor?.name||'',
+        anchor:match?.anchor?.name||'',
+        prompt:String(character?.prompt||''),
+        negative:String(character?.negative||''),
+        index
+      };
+    }),
+    sceneCharacters:characterMatches.matched.map(item=>({
+      name:item.anchor.name,
+      anchor:item.anchor.name,
+      prompt:item.remainder
+    })).filter(item=>item.prompt),
     presetId:preset?.id||'',
     presetName:preset?.name||fileInfo.presetName||'',
-    anchorIds:[],
+    anchorIds:characterMatches.matched.map(item=>item.anchor.id),
     qualityTags:'',
     qualityPosition:'off',
     ucPresetMode:'off',
