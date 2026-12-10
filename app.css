@@ -2139,3 +2139,37 @@ body.gallery-viewer-open{overflow:hidden!important;overscroll-behavior:none;}
   .preset-title-row{gap:6px}
   .preset-title-batch-actions .text-btn{padding-inline:5px}
 }
+
+
+/* v118: preset secondary actions as compact rounded-square buttons */
+#batchPresetTagsBtn,
+#inspectNaiBtn,
+#defaultPromptBtn,
+#addPresetBtn{
+  min-height:32px;
+  padding:0 9px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--card);
+  box-shadow:0 2px 7px rgba(48,68,88,.05);
+}
+#batchPresetTagsBtn:active,
+#inspectNaiBtn:active,
+#defaultPromptBtn:active,
+#addPresetBtn:active{
+  background:var(--accent-soft);
+  border-color:rgba(131,166,194,.34);
+}
+@media(max-width:430px){
+  #view-presets .preset-head-actions{
+    gap:6px;
+  }
+  #batchPresetTagsBtn,
+  #inspectNaiBtn,
+  #defaultPromptBtn,
+  #addPresetBtn{
+    min-height:32px;
+    padding:0 7px;
+    border-radius:8px;
+  }
+}
