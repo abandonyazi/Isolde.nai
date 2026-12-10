@@ -5068,12 +5068,102 @@ function galleryBackupMeta(raw){
   const meta={...raw};
   delete meta.id;delete meta.blob;
   if(meta.presetId&&!presets.some(item=>item.id===meta.presetId)){
-    const matched=presets.find(item=>String(item.name||'')===String(meta.presetName||''));
-    meta.presetId=matched?.id||'';
+    const matched=presets.find(item=>
+      String(item.name||'')===String(meta.presetName||'') ||
+      safeGalleryExportName(item.name||'')===safeGalleryExportName(meta.presetName||'')
+    );
+    if(matched){
+      meta.presetId=matched.id;
+      meta.presetName=matched.name||meta.presetName||'';
+    }else if(meta.presetSnapshot&&typeof meta.presetSnapshot==='object'){
+      const neutral=neutralGalleryPreset();
+      if(neutral){
+        const snap=meta.presetSnapshot;
+        meta.scenePrompt=cleanJoin([snap.artist||'',snap.positive||'',meta.scenePrompt||'']);
+        meta.extraNegative=cleanJoin([snap.negative||'',meta.extraNegative||'']);
+        meta.presetId=neutral.id;
+        meta.presetName=neutral.name||'';
+      }else{
+        meta.presetId='';
+      }
+    }else{
+      meta.presetId='';
+    }
   }
   meta.importedFrom='gallery-backup';
   return meta;
 }
+
+function promptTokenKey(value){
+  return String(value||'').trim().replace(/\s+/g,' ').toLowerCase();
+}
+function subtractPromptTokens(full,remove){
+  const source=splitPromptTokens(full);
+  const wanted=new Map();
+  for(const token of splitPromptTokens(remove)){
+    const key=promptTokenKey(token);
+    if(!key)continue;
+    wanted.set(key,(wanted.get(key)||0)+1);
+  }
+  const kept=[];
+  for(const token of source){
+    const key=promptTokenKey(token);
+    const count=wanted.get(key)||0;
+    if(count>0){wanted.set(key,count-1);continue;}
+    kept.push(token);
+  }
+  return kept.join(', ');
+}
+function promptContainsTokens(full,needle){
+  const wanted=splitPromptTokens(needle).map(promptTokenKey).filter(Boolean);
+  if(!wanted.length)return false;
+  const counts=new Map();
+  for(const token of splitPromptTokens(full)){
+    const key=promptTokenKey(token);
+    counts.set(key,(counts.get(key)||0)+1);
+  }
+  for(const key of wanted){
+    const count=counts.get(key)||0;
+    if(count<=0)return false;
+    counts.set(key,count-1);
+  }
+  return true;
+}
+function neutralGalleryPreset(){
+  return presets.find(item=>
+    !String(item?.artist||'').trim() &&
+    !String(item?.positive||'').trim() &&
+    !String(item?.negative||'').trim()
+  )||null;
+}
+function matchImportedGalleryPreset(inspected,fileInfo){
+  const byId=fileInfo?.presetId&&presets.find(item=>item.id===fileInfo.presetId);
+  if(byId)return byId;
+  const presetName=String(fileInfo?.presetName||'').trim();
+  if(presetName){
+    const byName=presets.find(item=>
+      String(item?.name||'').trim()===presetName ||
+      safeGalleryExportName(item?.name||'')===safeGalleryExportName(presetName)
+    );
+    if(byName)return byName;
+  }
+  if(!inspected)return null;
+  const fullPositive=cleanJoin([inspected.artist,inspected.positive]);
+  const fullNegative=String(inspected.negative||'');
+  let best=null,bestScore=0;
+  for(const preset of presets){
+    const artist=String(preset?.artist||'').trim();
+    const positive=String(preset?.positive||'').trim()||defaultPrompts.positive;
+    const negative=String(preset?.negative||'').trim()||defaultPrompts.negative;
+    let score=0;
+    if(artist&&promptContainsTokens(fullPositive,artist))score+=6;
+    if(positive&&promptContainsTokens(fullPositive,positive))score+=5;
+    if(negative&&promptContainsTokens(fullNegative,negative))score+=2;
+    if(score>bestScore){best=preset;bestScore=score;}
+  }
+  return bestScore>=5?best:null;
+}
+
 function importedScenePrompt(fullPrompt,presetId){
   const full=String(fullPrompt||'').trim();
   if(!full)return'';
@@ -5101,20 +5191,31 @@ async function galleryMetaFromImportedImage(blob,name,lastModified=0,backupMeta=
   }
   const params=inspected?.params||{};
   const actualPrompt=inspected?cleanJoin([inspected.artist,inspected.positive]):'';
-  const presetId=fileInfo.presetId||'';
+  const actualNegative=String(inspected?.negative||'');
+  const matchedPreset=matchImportedGalleryPreset(inspected,fileInfo);
+  const neutral=!matchedPreset?neutralGalleryPreset():null;
+  const preset=matchedPreset||neutral;
+  const presetPositive=matchedPreset?cleanJoin([matchedPreset.artist||'',String(matchedPreset.positive||'').trim()||defaultPrompts.positive]):'';
+  const presetNegative=matchedPreset?(String(matchedPreset.negative||'').trim()||defaultPrompts.negative):'';
+  const scenePrompt=matchedPreset
+    ? subtractPromptTokens(actualPrompt,presetPositive)
+    : actualPrompt;
+  const extraNegative=matchedPreset
+    ? subtractPromptTokens(actualNegative,presetNegative)
+    : actualNegative;
   return{
     seed:String(params.seed??fileInfo.seed??''),
-    scenePrompt:importedScenePrompt(actualPrompt,presetId),
-    extraNegative:'',
+    scenePrompt,
+    extraNegative,
     originalAssembledPrompt:actualPrompt,
     assembledPrompt:actualPrompt,
     actualPrompt,
-    actualNegative:inspected?.negative||'',
-    assembledNegative:inspected?.negative||'',
+    actualNegative,
+    assembledNegative:actualNegative,
     actualCharacters:[],
     sceneCharacters:[],
-    presetId,
-    presetName:fileInfo.presetName||'',
+    presetId:preset?.id||'',
+    presetName:preset?.name||fileInfo.presetName||'',
     anchorIds:[],
     qualityTags:'',
     qualityPosition:'off',
@@ -5361,9 +5462,14 @@ async function deleteSelectedGalleryItems(){
   showToast(`已删除 ${ids.length} 张图片`);
 }
 function applyGalleryMeta(item){
-  els.scenePrompt.value=mergeGalleryScenePrompt(item.scenePrompt??item.prompt??'',item.sceneCharacters);
-  els.extraNegative.value=item.extraNegative??item.negative??'';
-  if(item.presetId&&presets.some(p=>p.id===item.presetId)) els.presetSelect.value=item.presetId;
+  let presetId=item.presetId&&presets.some(p=>p.id===item.presetId)?item.presetId:'';
+  if(!presetId&&item.importedFrom){
+    const neutral=neutralGalleryPreset();
+    if(neutral)presetId=neutral.id;
+  }
+  if(presetId)els.presetSelect.value=presetId;
+  els.scenePrompt.value=mergeGalleryScenePrompt(item.scenePrompt??item.prompt??item.actualPrompt??item.assembledPrompt??'',item.sceneCharacters);
+  els.extraNegative.value=item.extraNegative??item.negative??item.actualNegative??item.assembledNegative??'';
   if(typeof item.qualityTags==='string')els.qualityTags.value=item.qualityTags;
   if(['prefix','suffix','off'].includes(item.qualityPosition))els.qualityPosition.value=item.qualityPosition;
   if(els.ucPresetMode&&['off','heavy','light','human','furry'].includes(item.ucPresetMode))els.ucPresetMode.value=item.ucPresetMode;
@@ -5984,7 +6090,14 @@ async function exportGalleryZip(){
       used.set(base,duplicateCount+1);
       const name=`${base}${duplicateCount?`_${duplicateCount+1}`:''}.png`;
       const {blob:_blob,id:_id,...meta}=item;
-      manifestItems.push({fileName:name,meta});
+      const sourcePreset=presets.find(p=>p.id===item.presetId)||null;
+      const presetSnapshot=sourcePreset?{
+        name:sourcePreset.name||'',
+        artist:sourcePreset.artist||'',
+        positive:sourcePreset.positive||'',
+        negative:sourcePreset.negative||''
+      }:null;
+      manifestItems.push({fileName:name,meta:{...meta,presetSnapshot}});
 
       const pngBlob=item.blob?.type==='image/png' ? item.blob : await encodePng(item.blob);
       const zipEntry=await streamStoredZipEntry({
